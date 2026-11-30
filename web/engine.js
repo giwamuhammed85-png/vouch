@@ -27,7 +27,9 @@ export function createWallet({ name, pk, account, balance = 1_000 * TARI }) {
   return { name, pk, account, wallet: balance, receipts: [] };
 }
 
-export function createEngine({ epoch = 100, wallets = [] } = {}) {
+export function createEngine(options = {}) {
+  const { epoch = 100, wallets = [] } = options;
+  const opts = options;
   const state = {
     epoch,
     nextOffer: 1,
@@ -375,7 +377,130 @@ export function createEngine({ epoch = 100, wallets = [] } = {}) {
     invariantOk() {
       return state.vault === engine.expectedVault();
     },
+
+    /** Serializable snapshot for localStorage persistence. */
+    snapshot() {
+      return JSON.parse(
+        JSON.stringify({
+          epoch: state.epoch,
+          nextOffer: state.nextOffer,
+          nextLoan: state.nextLoan,
+          nextReceipt: state.nextReceipt,
+          offers: [...state.offers.values()],
+          loans: [...state.loans.values()],
+          credit: [...state.credit.entries()],
+          vault: state.vault,
+          log: state.log.slice(-300),
+          wallets: registry.map((w) => ({ pk: w.pk, wallet: w.wallet, receipts: w.receipts })),
+        }),
+      );
+    },
   };
 
+  // Restore from a snapshot if provided (wallet identities come from
+  // `wallets`; balances/receipts are overridden by the snapshot).
+  if (opts.snapshot) {
+    const s = opts.snapshot;
+    state.epoch = s.epoch;
+    state.nextOffer = s.nextOffer;
+    state.nextLoan = s.nextLoan;
+    state.nextReceipt = s.nextReceipt;
+    state.offers = new Map((s.offers || []).map((o) => [o.id, o]));
+    state.loans = new Map((s.loans || []).map((l) => [l.id, l]));
+    state.credit = new Map(s.credit || []);
+    state.vault = s.vault;
+    state.log = s.log || [];
+    for (const saved of s.wallets || []) {
+      const w = registry.find((r) => r.pk === saved.pk);
+      if (w) {
+        w.wallet = saved.wallet;
+        w.receipts = saved.receipts;
+      }
+    }
+  }
+
   return engine;
+}
+
+/**
+ * "30-second judge" seed state — one click, rich board:
+ *  - Bob: tier 2 (two settled loans + receipts), wallet intact
+ *  - Loan 4: mid-repay (6 of 12 left, 6 collectable by the lender now)
+ *  - Loan 5: past its deadline → live Default button, live refusal on repay
+ *  - Mallory: one historical default (tier 0) for the red profile
+ *  - Offer 6: open secured; offer 7: open unsecured (Bob can take at tier 2)
+ *  - Epoch parked at 111 so both clocks (repayable vs defaultable) are visible
+ * Assumes a FRESH engine (epoch 100) and wallets [lender, borrower, stranger].
+ * Must run without throwing; asserts nothing on UI.
+ */
+export function seedJudgeScenario(engine, wallets) {
+  const [alice, bob, mallory] = wallets;
+  const t = (n) => n * TARI;
+
+  // Loans 1 & 2: Bob settles twice → tier 2, two CreditReceipts.
+  for (let i = 0; i < 2; i++) {
+    const offer = engine.createOffer({
+      signer: alice,
+      principal: t(10),
+      totalRepay: t(10),
+      durationEpochs: 10,
+      collateralRequired: t(5),
+    });
+    const loan = engine.acceptSecured({ signer: bob, offerId: offer, collateral: t(5) });
+    engine.repay({ signer: bob, loanId: loan, amount: t(10) });
+    engine.settle({ loanId: loan });
+  }
+
+  // Loan 3 (Mallory): accepted at epoch 100, will be defaulted after the jump.
+  const o3 = engine.createOffer({
+    signer: alice,
+    principal: t(10),
+    totalRepay: t(12),
+    durationEpochs: 10,
+    collateralRequired: t(5),
+  });
+  engine.acceptSecured({ signer: mallory, offerId: o3, collateral: t(5) });
+
+  // Loan 4 (Bob): long window, half repaid — lender can collect right now.
+  const o4 = engine.createOffer({
+    signer: alice,
+    principal: t(10),
+    totalRepay: t(12),
+    durationEpochs: 100,
+    collateralRequired: t(5),
+  });
+  const l4 = engine.acceptSecured({ signer: bob, offerId: o4, collateral: t(5) });
+  engine.repay({ signer: bob, loanId: l4, amount: t(6) });
+
+  // Loan 5 (Bob): short window — goes past deadline after the epoch jump.
+  const o5 = engine.createOffer({
+    signer: alice,
+    principal: t(10),
+    totalRepay: t(12),
+    durationEpochs: 10,
+    collateralRequired: t(5),
+  });
+  engine.acceptSecured({ signer: bob, offerId: o5, collateral: t(5) });
+
+  // Jump past loan 3 & 5's deadline (110) → epoch 111; default Mallory's loan
+  // so a Defaulted row already sits in the audit trail.
+  engine.advanceEpochs(11);
+  engine.defaultLoan({ loanId: 3 });
+
+  // Open offers waiting on the judge:
+  // 6 = secured, 7 = unsecured (fits Bob's tier-2 limit of 20 TARI).
+  engine.createOffer({
+    signer: alice,
+    principal: t(10),
+    totalRepay: t(12),
+    durationEpochs: 10,
+    collateralRequired: t(5),
+  });
+  engine.createOffer({
+    signer: alice,
+    principal: t(12),
+    totalRepay: t(13),
+    durationEpochs: 10,
+    collateralRequired: 0,
+  });
 }

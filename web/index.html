@@ -115,6 +115,18 @@
   .receipt { display: inline-flex; align-items: center; gap: 6px; background: linear-gradient(135deg, rgba(139,92,246,.18), rgba(34,211,238,.12));
     border: 1px solid rgba(139,92,246,.4); color: var(--text); font-size: 12px; padding: 3px 9px;
     border-radius: 8px; margin: 3px 4px 0 0; font-family: var(--mono); }
+  .hint { font-size: 11.5px; color: var(--muted); text-align: right; margin-top: 4px; line-height: 1.35; }
+  .hint.ok { color: #6ee7b7; }
+  .stats { display: flex; gap: 10px; flex-wrap: wrap; margin: 4px 0 12px; }
+  .stat { background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px;
+    font-family: var(--mono); font-size: 12.5px; color: var(--text); }
+  .stat b { color: var(--good); }
+  .diagram { background: #0a0d13; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px;
+    font-family: var(--mono); font-size: 12px; color: var(--muted); overflow-x: auto; line-height: 1.45; }
+  #blueprint-code { background: #0a0d13; border: 1px solid var(--line); border-radius: 10px; padding: 14px;
+    font-family: var(--mono); font-size: 12px; color: #c9d4ef; max-height: 460px; overflow: auto;
+    white-space: pre; line-height: 1.5; margin: 8px 0 0; }
+  details summary { cursor: pointer; color: var(--accent2); font-size: 13.5px; font-weight: 600; }
   footer { color: var(--muted); font-size: 13px; border-top: 1px solid var(--line);
     padding: 18px 24px 34px; max-width: 1240px; margin: 0 auto; }
   footer code { color: var(--accent2); }
@@ -133,6 +145,8 @@
     <span class="badge demo">DEMO MODE — walletless simulation, no network, no keys</span>
     <span class="badge">mirrors <code>template/src/lib.rs</code> rule-for-rule</span>
     <span class="badge ok" id="inv-badge">vault invariant ✓</span>
+    <span class="badge ok">ownerless · OwnerRule::None · no admin · no upgrades</span>
+    <span class="badge">14/14 engine tests · 15/15 parity · WASM 293 KiB</span>
   </div>
 </header>
 
@@ -177,12 +191,19 @@
         Advance past a loan's deadline to see the default path — or try to repay late and watch it refuse.
       </p>
 
-      <h2>4 · Guided demo</h2>
+      <h2>4 · Guided demo &amp; judge board</h2>
       <div class="btnrow" style="margin-top:2px">
         <button id="btn-guide">▶ Run guided demo</button>
+        <button class="cyan" id="btn-seed">🧪 Load judge scenario</button>
         <button class="ghost" id="btn-reset">Reset</button>
       </div>
-      <div id="guide-narr" style="color:var(--accent2);font-size:13.5px;margin-top:10px;min-height:20px"></div>
+      <div id="guide-narr" style="color:var(--accent2);font-size:13.5px;margin-top:10px;min-height:36px"></div>
+      <p style="color:var(--muted);font-size:12.5px;margin:6px 0 0">
+        <b style="color:var(--text)">Judge scenario</b> seeds a full board instantly: tier-2 borrower with
+        2 receipts, a mid-repay loan (collect now), a past-deadline loan (default it), a historical default
+        profile, and open secured + unsecured offers — every button live. State persists in your browser
+        until you hit Reset.
+      </p>
     </section>
   </div>
 
@@ -207,6 +228,37 @@
       <div id="log"></div>
     </section>
   </div>
+
+  <section class="card" style="margin-top:14px">
+    <h2 style="margin-top:0">8 · On-chain blueprint — the real component, not a mock-up</h2>
+    <div class="stats">
+      <span class="stat"><b>14/14</b> engine tests · official Ootle engine, in-process</span>
+      <span class="stat"><b>15/15</b> simulation parity tests</span>
+      <span class="stat"><b>293 KiB</b> release WASM</span>
+      <span class="stat">tari_template_lib <b>0.42</b></span>
+      <span class="stat">ownerless: OwnerRule::<b>None</b></span>
+    </div>
+    <div class="diagram">OFFER   create_offer ──▶ Open ──cancel(lender)──▶ Cancelled (principal → lender)
+                        │ accept_secured (collateral ≥ required)
+                        │ accept_unsecured (tier ≥ 1 · principal ≤ tier × 10 TARI)
+                        ▼
+                      Taken ──▶ LOAN Active   deadline = epoch_at_accept + duration
+                                  │  repay* (window only · no overpay) · collect* (lender)
+                 remaining == 0   │                          epoch &gt; deadline
+                                  ▼                                  ▼
+                             Settled                              Defaulted
+              settle (permissionless, anyone):            default (permissionless, anyone):
+              repayments → lender, collateral →           collateral + repayments → lender,
+              borrower, CreditReceipt minted,             outstanding written off,
+              tier += 1                                   tier −= 1 (floored at 0)
+
+VAULT  balance = Σ open offers' principal + Σ active loans' (collateral + uncollected)
+       …and after every full lifecycle the tests assert that balance is exactly ZERO.</div>
+    <details style="margin-top:12px">
+      <summary>template/src/lib.rs — the exact Rust that compiles to the WASM (704 lines, click to expand)</summary>
+      <pre id="blueprint-code"></pre>
+    </details>
+  </section>
 </main>
 
 <footer>
@@ -220,15 +272,42 @@
 <div id="toasts"></div>
 
 <script type="module">
-import { createEngine, createWallet, TARI, UNSECURED_UNIT, SimulationError } from "./engine.js";
+import { createEngine, createWallet, TARI, UNSECURED_UNIT, SimulationError, seedJudgeScenario } from "./engine.js";
+import { TEMPLATE_SOURCE } from "./blueprint.js";
+
+const STORE_KEY = "vouch_demo_v1";
+
+function loadSnapshot() {
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null; // sandboxed iframe or storage disabled — memory-only is fine
+  }
+}
+function saveSnapshot(engine) {
+  try {
+    localStorage.setItem(STORE_KEY, JSON.stringify(engine.snapshot()));
+  } catch {
+    /* ignore */
+  }
+}
+function clearSnapshot() {
+  try {
+    localStorage.removeItem(STORE_KEY);
+  } catch {
+    /* ignore */
+  }
+}
 
 const tari = (n) => (n / TARI).toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 6 });
 const fmt = (n) => tari(n) + " T";
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const nameOf = (pk) => wallets.find((w) => w.pk === pk)?.name || String(pk).replace("pk_", "");
 
 let engine, wallets, signer;
 
-function freshWorld() {
+function freshWorld({ restore = true } = {}) {
   wallets = [
     createWallet({ name: "Alice", pk: "pk_alice", account: "acc_alice", balance: 1_000 * TARI }),
     createWallet({ name: "Bob", pk: "pk_bob", account: "acc_bob", balance: 1_000 * TARI }),
@@ -237,7 +316,7 @@ function freshWorld() {
   wallets[0].role = "Lender";
   wallets[1].role = "Borrower";
   wallets[2].role = "Stranger";
-  engine = createEngine({ epoch: 100, wallets });
+  engine = createEngine({ epoch: 100, wallets, snapshot: restore ? loadSnapshot() : null });
   signer = wallets[0];
 }
 
@@ -294,10 +373,15 @@ function renderOffers() {
     if (o.state === "Open") {
       if (isLender) {
         action = `<button class="ghost" data-act="cancel" data-id="${o.id}">Cancel</button>`;
+      } else if (o.unsecured) {
+        const tier = engine.creditView(signer.pk).tier;
+        const locked = tier < 1;
+        action = `<button class="cyan" data-act="accept-u" data-id="${o.id}">${locked ? "🔒 " : ""}Accept unsecured</button>` +
+          (locked
+            ? `<div class="hint">🔒 needs tier 1 — ${esc(signer.name)} has tier ${tier} (click to see the exact chain refusal)</div>`
+            : `<div class="hint ok">gate: tier ${tier} ≥ 1 · limit ${fmt(engine.creditView(signer.pk).max_unsecured)} ≥ ${fmt(o.principal)} → PASS</div>`);
       } else {
-        action = o.unsecured
-          ? `<button class="cyan" data-act="accept-u" data-id="${o.id}">Accept unsecured</button>`
-          : `<button class="good" data-act="accept-s" data-id="${o.id}">Accept + ${fmt(o.collateralRequired)} collateral</button>`;
+        action = `<button class="good" data-act="accept-s" data-id="${o.id}">Accept + ${fmt(o.collateralRequired)} collateral</button>`;
       }
     } else {
       action = `<span style="color:var(--muted);font-size:12.5px">${isLender ? "yours" : "closed"}</span>`;
@@ -335,31 +419,52 @@ function renderLoans() {
     const tr = document.createElement("tr");
     const past = engine.currentEpoch() > l.deadlineEpoch;
     let action = "";
+    const hints = [];
     if (l.state === "Active") {
       const bits = [];
       if (l.remaining > 0) {
         const amt = past ? "" : ` data-amt="${l.remaining}"`;
         bits.push(`<button class="good" data-act="repay" data-id="${l.id}"${amt}>Repay ${past ? "(late)" : fmt(l.remaining)}</button>`);
+        hints.push(
+          past
+            ? "⏱ window closed at epoch " + l.deadlineEpoch + " — repay is refused on-chain; default is the only path"
+            : "window open through epoch " + l.deadlineEpoch,
+        );
       } else {
+        const tier = engine.creditView(l.borrower).tier;
         bits.push(`<button class="cyan" data-act="settle" data-id="${l.id}">Settle → receipt</button>`);
+        hints.push(`remaining = 0 → permissionless: collateral → borrower, payouts → lender, mint receipt, tier ${tier} → ${tier + 1}`);
       }
-      if (l.uncollected > 0 && isLender)
-        bits.push(`<button class="ghost" data-act="collect" data-id="${l.id}">Collect ${fmt(l.uncollected)}</button>`);
-      if (past)
+      if (l.uncollected > 0) {
+        if (isLender) {
+          bits.push(`<button class="ghost" data-act="collect" data-id="${l.id}">Collect ${fmt(l.uncollected)}</button>`);
+          hints.push(`lender may collect ${fmt(l.uncollected)} now — no waiting for the end`);
+        } else {
+          hints.push(`🔒 ${fmt(l.uncollected)} waiting — collect is lender-only (${esc(nameOf(l.lender))})`);
+        }
+      }
+      if (past) {
         bits.push(`<button class="bad" data-act="default" data-id="${l.id}">Default → lender takes collateral</button>`);
-      action = bits.join(" ");
+        hints.push("permissionless after the deadline: collateral + repayments → lender, tier − 1 for the borrower");
+      }
+      action = bits.join(" ") + hints.map((h) => `<div class="hint">${h}</div>`).join("");
+    } else if (l.state === "Defaulted") {
+      action = `<span style="color:var(--muted);font-size:12.5px">closed — ${fmt(l.remaining)} written off</span>`;
     } else {
       action = `<span style="color:var(--muted);font-size:12.5px">closed</span>`;
     }
+    const remainingCell = l.state === "Defaulted"
+      ? `<span style="color:var(--bad)">${fmt(l.remaining)} written off</span>`
+      : fmt(l.remaining);
     tr.innerHTML = `
       <td class="mono">${l.id}</td>
       <td class="mono">${fmt(l.principal)}</td>
-      <td class="mono">${fmt(l.remaining)}</td>
+      <td class="mono">${remainingCell}</td>
       <td class="mono">${fmt(l.collateral)}</td>
       <td class="mono">${fmt(l.uncollected)}</td>
       <td class="mono">${l.deadlineEpoch} ${past ? '<span class="pill defaulted">past</span>' : ""}</td>
       <td><span class="pill ${l.state.toLowerCase()}">${l.state}</span></td>
-      <td style="text-align:right">${action}</td>`;
+      <td style="text-align:right;min-width:340px">${action}</td>`;
     tbody.appendChild(tr);
   }
   tbody.querySelectorAll("button").forEach((b) => {
@@ -422,6 +527,7 @@ function render() {
   renderCredits();
   renderLog();
   renderClock();
+  saveSnapshot(engine);
 }
 
 // ---- controls ----
@@ -435,7 +541,21 @@ document.getElementById("btn-create").onclick = () => guard(() => {
 document.getElementById("ep1").onclick = () => guard(() => engine.advanceEpochs(1));
 document.getElementById("ep10").onclick = () => guard(() => engine.advanceEpochs(10));
 document.getElementById("ep50").onclick = () => guard(() => engine.advanceEpochs(50));
-document.getElementById("btn-reset").onclick = () => { freshWorld(); render(); toast("simulation reset", "ok"); };
+document.getElementById("btn-reset").onclick = () => {
+  clearSnapshot();
+  freshWorld({ restore: false });
+  render();
+  toast("simulation reset", "ok");
+};
+document.getElementById("btn-seed").onclick = () => {
+  clearSnapshot();
+  freshWorld({ restore: false });
+  seedJudgeScenario(engine, wallets);
+  render();
+  toast("judge scenario loaded: 7 offers, 5 loans, epoch 111", "ok");
+  document.getElementById("guide-narr").textContent =
+    "board ready → try: Collect on loan 4 (lender) · Default on loan 5 · Accept unsecured on offer 7 as Bob · a LATE repay on loan 5 (watch the exact refusal)";
+};
 
 // ---- guided demo ----
 const guideSteps = [
@@ -465,7 +585,9 @@ let guideRunning = false;
 document.getElementById("btn-guide").onclick = async () => {
   if (guideRunning) return;
   guideRunning = true;
-  freshWorld(); render();
+  clearSnapshot();
+  freshWorld({ restore: false });
+  render();
   const narr = document.getElementById("guide-narr");
   for (let i = 0; i < guideSteps.length; i++) {
     const s = guideSteps[i];
@@ -482,6 +604,7 @@ document.getElementById("btn-guide").onclick = async () => {
 
 freshWorld();
 render();
+document.getElementById("blueprint-code").textContent = TEMPLATE_SOURCE;
 </script>
 </body>
 </html>

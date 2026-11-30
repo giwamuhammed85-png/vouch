@@ -449,3 +449,92 @@ test("invariant holds at every step", () => {
   step(() => engine.settle({ loanId: 1 }));
   assert.equal(engine.vaultBalance(), 0);
 });
+
+// --- judge-experience features -------------------------------------------
+
+import { seedJudgeScenario } from "./engine.js";
+
+// The one-click judge board: rich, balanced, invariant-true.
+test("seed judge scenario builds the intended board", () => {
+  const { engine, alice, bob, mallory } = world();
+  seedJudgeScenario(engine, [alice, bob, mallory]);
+
+  assert.equal(engine.currentEpoch(), 111);
+  assert.ok(engine.invariantOk());
+  assert.equal(engine.vaultBalance(), 38 * TARI);
+
+  // Bob: two receipts, tier 2, 20 TARI unsecured capacity.
+  assert.deepEqual(engine.creditView("pk_bob"), {
+    settled: 2,
+    defaults: 0,
+    tier: 2,
+    max_unsecured: 20 * TARI,
+  });
+  assert.equal(bob.receipts.length, 2);
+
+  // Mallory carries the red profile: one historical default, tier 0.
+  assert.deepEqual(engine.creditView("pk_mallory"), {
+    settled: 0,
+    defaults: 1,
+    tier: 0,
+    max_unsecured: 0,
+  });
+
+  // Loan 4: mid-repay (6 collectable now, 6 remaining, window still open).
+  const l4 = engine.loanView(4);
+  assert.equal(l4.state, "Active");
+  assert.equal(l4.remaining, 6 * TARI);
+  assert.equal(l4.uncollected, 6 * TARI);
+  assert.ok(engine.currentEpoch() <= l4.deadlineEpoch);
+
+  // Loan 5: past deadline — repay refuses, default is live.
+  const l5 = engine.loanView(5);
+  assert.equal(l5.state, "Active");
+  assert.ok(engine.currentEpoch() > l5.deadlineEpoch);
+  assert.throws(
+    () => engine.repay({ signer: bob, loanId: 5, amount: TARI }),
+    /repayment window has passed; loan is in default/,
+  );
+
+  // Offers 6 (secured) and 7 (unsecured) are open for business.
+  const open = engine.listOffers().filter((o) => o.state === "Open");
+  assert.equal(open.length, 2);
+  assert.equal(open[1].unsecured, true);
+  // At tier 2 (20 TARI limit) Bob can take the 12 TARI unsecured offer —
+  // he should do it BEFORE defaulting, because defaults cost tiers...
+  const taken = engine.acceptUnsecured({ signer: bob, offerId: open[1].id });
+  assert.equal(taken, 6);
+
+  // ...which is exactly what the live default on loan 5 demonstrates:
+  // Bob defaults → tier 2 becomes 2 − 1 = 1.
+  assert.equal(engine.defaultLoan({ loanId: 5 }).payout, 5 * TARI);
+  assert.deepEqual(engine.creditView("pk_bob"), {
+    settled: 2,
+    defaults: 1,
+    tier: 1,
+    max_unsecured: 10 * TARI,
+  });
+});
+
+// Snapshot → restore keeps every coin, record and receipt in place.
+test("snapshot roundtrip preserves state exactly", () => {
+  const { engine, alice, bob, mallory } = world();
+  seedJudgeScenario(engine, [alice, bob, mallory]);
+  const snap = engine.snapshot();
+
+  const revivedWallets = [
+    createWallet({ name: "Alice", pk: "pk_alice", account: "acc_alice" }),
+    createWallet({ name: "Bob", pk: "pk_bob", account: "acc_bob" }),
+    createWallet({ name: "Mallory", pk: "pk_mallory", account: "acc_mallory" }),
+  ];
+  const restored = createEngine({ wallets: revivedWallets, snapshot: snap });
+
+  assert.equal(restored.currentEpoch(), 111);
+  assert.equal(restored.vaultBalance(), 38 * TARI);
+  assert.ok(restored.invariantOk());
+  assert.deepEqual(restored.creditView("pk_bob"), engine.creditView("pk_bob"));
+  assert.equal(restored.listLoans().length, 5);
+  assert.equal(restored.listOffers().length, 7);
+  assert.equal(revivedWallets[1].receipts.length, 2);
+  assert.equal(restored.loanView(4).remaining, 6 * TARI);
+});
