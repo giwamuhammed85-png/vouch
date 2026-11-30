@@ -49,13 +49,15 @@ simulation tests.
 
 ```
 template/           Rust Ootle template (tari_template_lib 0.42)
-  src/lib.rs        the Vouch component — ownerless, ~380 lines
+  src/lib.rs        the Vouch component — ownerless, 704 lines
   tests/engine.rs   14 engine tests against the official Ootle engine
-web/                walletless browser MVP (no build step, no backend)
-  index.html        demo: 3 personas, market, loans, credit, tx log
+docs/               GitHub Pages site root = the walletless browser MVP
+  index.html        demo: 3 personas, market, loans, credit, tx log, blueprint
   engine.js         simulation engine mirroring template rules 1:1
-  engine.test.mjs   15 parity tests (node --test), same scenarios/messages
-docs/MECHANISM.md   state machine, money-flow invariant, threat notes
+  engine.test.mjs   17 parity tests (node --test), same scenarios/messages
+  blueprint.js      embeds the real lib.rs for the in-app blueprint view
+  MECHANISM.md      state machine, money-flow invariant, threat notes
+submit/             forum submission + announcement drafts
 ```
 
 ## Run it
@@ -63,7 +65,7 @@ docs/MECHANISM.md   state machine, money-flow invariant, threat notes
 **Browser demo** (no wallet, no network):
 
 ```bash
-cd web && python3 -m http.server 8080   # or any static file server
+cd docs && python3 -m http.server 8080   # or any static file server
 # open http://localhost:8080
 ```
 
@@ -80,7 +82,7 @@ cd template && cargo test
 **Simulation parity tests**:
 
 ```bash
-cd web && node --test engine.test.mjs
+cd docs && node --test engine.test.mjs
 ```
 
 ## Status, honestly
@@ -89,7 +91,7 @@ cd web && node --test engine.test.mjs
   (`target/wasm32-unknown-unknown/release/vouch.wasm`, pre-wasm-opt)
 - ✅ **14/14 engine tests pass** against the official Ootle engine in-process
   (`cargo test`, `tari_template_test_tooling` 0.57 — no node, no faucet, no funds)
-- ✅ **15/15 simulation parity tests pass** (`node --test web/engine.test.mjs`)
+- ✅ **17/17 simulation parity tests pass** (`node --test docs/engine.test.mjs`)
   — same scenarios, numbers and refusal messages as the Rust suite
 - ⬜ Not yet published to Esmeralda or mainnet (requires a funded wallet;
   publish instructions and fee estimate in `docs/MECHANISM.md`)
