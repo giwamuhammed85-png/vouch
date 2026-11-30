@@ -3,240 +3,398 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="theme-color" content="#0a0b0f" />
 <title>Vouch — lending with credit history on Tari Ootle</title>
 <meta name="description" content="Vouch: peer-to-peer loans where your repayment history is your collateral. A Tari Ootle MVP contest entry — walletless simulation of the on-chain template." />
 <style>
   :root {
-    --bg: #0b0e14;
-    --panel: #131826;
-    --panel2: #1a2134;
-    --line: #263049;
-    --text: #e8ecf6;
-    --muted: #93a0bd;
+    --bg: #0a0b0f;
+    --bg2: #0d0f14;
+    --panel: #12141b;
+    --panel2: #171a23;
+    --line: rgba(255,255,255,.08);
+    --line2: rgba(255,255,255,.14);
+    --text: #eef1f7;
+    --muted: #99a2b6;
+    --dim: #69718a;
     --accent: #8b5cf6;
-    --accent2: #22d3ee;
+    --accent-soft: rgba(139,92,246,.13);
+    --accent-line: rgba(139,92,246,.38);
+    --cyan: #22d3ee;
     --good: #34d399;
     --bad: #f87171;
     --warn: #fbbf24;
+    --radius: 12px;
     --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   }
   * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 64px; }
   html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text);
-    font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-  header {
-    padding: 26px 28px 18px; border-bottom: 1px solid var(--line);
-    background: radial-gradient(1200px 300px at 20% -50%, rgba(139,92,246,.25), transparent),
-                radial-gradient(900px 260px at 85% -60%, rgba(34,211,238,.16), transparent);
+    font: 15px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased; }
+  ::selection { background: rgba(139,92,246,.35); }
+  :focus-visible { outline: 2px solid rgba(139,92,246,.65); outline-offset: 2px; }
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-thumb { background: #262b38; border-radius: 6px; border: 2px solid var(--bg); }
+  ::-webkit-scrollbar-track { background: transparent; }
+  code { font-family: var(--mono); font-size: .92em; }
+
+  /* ---------- sticky nav ---------- */
+  .nav { position: sticky; top: 0; z-index: 40;
+    background: rgba(10,11,15,.85); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--line); }
+  .nav-in { max-width: 1240px; margin: 0 auto; display: flex; align-items: center; gap: 6px;
+    padding: 9px 24px; }
+  .nav .logo { font-weight: 800; font-size: 16px; letter-spacing: -.3px; text-decoration: none;
+    color: var(--text); margin-right: 14px; }
+  .nav .logo span { color: var(--accent); }
+  .nav a.lnk { color: var(--muted); text-decoration: none; font-size: 13px;
+    padding: 6px 10px; border-radius: 8px; transition: color .12s, background .12s; }
+  .nav a.lnk:hover { color: var(--text); background: rgba(255,255,255,.06); }
+  .nav .spacer { flex: 1; }
+  .nav a.gh { font-size: 13px; font-weight: 600; color: var(--text); text-decoration: none;
+    border: 1px solid var(--line2); padding: 6px 12px; border-radius: 8px; }
+  .nav a.gh:hover { background: rgba(255,255,255,.06); }
+  @media (max-width: 900px) { .nav a.lnk { display: none; } }
+
+  /* ---------- hero ---------- */
+  .hero { padding: 36px 24px 28px; border-bottom: 1px solid var(--line);
+    background:
+      radial-gradient(1100px 320px at 15% -60%, rgba(139,92,246,.22), transparent),
+      radial-gradient(900px 300px at 88% -70%, rgba(34,211,238,.12), transparent); }
+  .hero-in { max-width: 1240px; margin: 0 auto; }
+  .hero h1 { margin: 0 0 8px; font-size: 34px; letter-spacing: -.9px; line-height: 1.15; }
+  .hero h1 span { color: var(--accent); }
+  .hero .tag { font-size: 16.5px; color: var(--muted); max-width: 760px; line-height: 1.5; }
+  .hero .tag b { color: var(--text); font-weight: 600; }
+  .badges { margin-top: 14px; display: flex; gap: 8px; flex-wrap: wrap; }
+  .badge { font-size: 12px; padding: 4px 11px; border-radius: 999px; border: 1px solid var(--line);
+    color: var(--muted); background: rgba(255,255,255,.03); font-family: var(--mono); }
+  .badge.demo { color: var(--warn); border-color: rgba(251,191,36,.4); background: rgba(251,191,36,.07); }
+  .badge.ok { color: var(--good); border-color: rgba(52,211,153,.35); background: rgba(52,211,153,.06); }
+  .cta { display: flex; gap: 10px; margin-top: 20px; flex-wrap: wrap; align-items: center; }
+  .cta button { padding: 12px 18px; font-size: 14.5px; border-radius: 10px; }
+  .cta .sub { color: var(--muted); font-size: 12.5px; margin-left: 4px; }
+  #guide-narr { margin-top: 14px; min-height: 42px; padding: 11px 15px; border-radius: 10px;
+    background: var(--accent-soft); border: 1px solid var(--accent-line); color: #d9ccff;
+    font-size: 13.5px; line-height: 1.5; }
+  #guide-narr:empty::before { content: "Judges: hit “Load judge scenario” for a full board in one click — or run the guided demo."; color: var(--muted); }
+
+  /* ---------- layout ---------- */
+  main { padding: 24px 24px 64px; max-width: 1240px; margin: 0 auto; }
+  .row { display: grid; gap: 14px; margin-bottom: 14px; }
+  @media (min-width: 980px) {
+    .row3 { grid-template-columns: 1fr 1fr 1fr; }
+    .row2 { grid-template-columns: 1.45fr 1fr; }
+    .row2-even { grid-template-columns: 1fr 1fr; }
   }
-  .brand { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
-  .brand h1 { margin: 0; font-size: 30px; letter-spacing: -.5px; }
-  .brand h1 span { color: var(--accent); }
-  .brand .tag { color: var(--muted); font-size: 15px; }
-  .badges { margin-top: 10px; display: flex; gap: 8px; flex-wrap: wrap; }
-  .badge { font-size: 12px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line);
-    color: var(--muted); background: rgba(255,255,255,.03); }
-  .badge.demo { color: var(--warn); border-color: rgba(251,191,36,.45); background: rgba(251,191,36,.08); }
-  .badge.ok { color: var(--good); border-color: rgba(52,211,153,.4); background: rgba(52,211,153,.07); }
-  main { padding: 20px 24px 60px; max-width: 1240px; margin: 0 auto; }
-  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 1.4px; color: var(--muted); margin: 26px 0 10px; }
-  .row { display: grid; gap: 14px; }
-  @media (min-width: 980px) { .row3 { grid-template-columns: 1fr 1fr 1fr; } .row2 { grid-template-columns: 1.4fr 1fr; } }
-  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
-  .persona { cursor: pointer; transition: border-color .15s, transform .1s; position: relative; }
-  .persona:hover { border-color: #3b4767; }
-  .persona.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 8px 24px rgba(139,92,246,.15); }
-  .persona .who { display: flex; justify-content: space-between; align-items: center; }
-  .persona .name { font-weight: 700; font-size: 16px; }
-  .persona .role { color: var(--muted); font-size: 12.5px; }
-  .persona .bal { font-family: var(--mono); font-size: 20px; margin-top: 8px; }
+  @media (max-width: 979px) { .row2, .row3, .row2-even { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 18px 20px; }
+  .sec-h { display: flex; align-items: baseline; gap: 10px; margin: 0 0 14px; flex-wrap: wrap; }
+  .sec-n { font: 700 11px/1 var(--mono); color: var(--accent); background: var(--accent-soft);
+    border: 1px solid var(--accent-line); padding: 5px 8px; border-radius: 6px; letter-spacing: .6px; }
+  .sec-t { font-size: 15.5px; font-weight: 700; letter-spacing: -.2px; }
+  .sec-sub { color: var(--muted); font-size: 12.5px; font-weight: 400; }
+
+  /* ---------- personas ---------- */
+  .persona { cursor: pointer; transition: border-color .15s, transform .12s, box-shadow .15s; }
+  .persona:hover { border-color: var(--line2); transform: translateY(-1px); }
+  .persona.active { border-color: var(--accent);
+    box-shadow: 0 0 0 1px var(--accent), 0 10px 28px rgba(139,92,246,.16); }
+  .who { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .who-left { display: flex; align-items: center; gap: 11px; min-width: 0; }
+  .pav { width: 36px; height: 36px; border-radius: 50%; flex: none;
+    background: linear-gradient(135deg, var(--accent), #6366f1);
+    display: grid; place-items: center; font-weight: 800; font-size: 15px; color: #fff; }
+  .persona.active .pav { background: linear-gradient(135deg, var(--warn), var(--accent)); }
+  .persona .name { font-weight: 700; font-size: 15.5px; }
+  .persona .role { color: var(--muted); font-size: 12px; font-family: var(--mono); white-space: nowrap;
+    overflow: hidden; text-overflow: ellipsis; }
+  .persona .bal { font-family: var(--mono); font-size: 19px; margin-top: 10px; letter-spacing: -.3px; }
   .persona .bal small { color: var(--muted); font-size: 12px; }
   .chips { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
-  .chip { font-size: 12px; padding: 2px 9px; border-radius: 999px; background: var(--panel2);
-    border: 1px solid var(--line); color: var(--muted); }
-  .chip.tier { color: var(--accent2); border-color: rgba(34,211,238,.35); }
-  .chip.signer { color: var(--accent); border-color: rgba(139,92,246,.5); font-weight: 600; }
-  label { display: block; font-size: 12.5px; color: var(--muted); margin: 10px 0 4px; }
-  input, select {
-    width: 100%; background: var(--panel2); color: var(--text); border: 1px solid var(--line);
-    border-radius: 8px; padding: 9px 10px; font-size: 14.5px; font-family: var(--mono);
-  }
-  input:focus, select:focus { outline: none; border-color: var(--accent); }
-  button {
-    background: var(--accent); color: #fff; border: 0; border-radius: 8px; padding: 10px 14px;
-    font-size: 14px; font-weight: 600; cursor: pointer; transition: filter .12s;
-  }
-  button:hover { filter: brightness(1.1); }
-  button:disabled { opacity: .45; cursor: not-allowed; }
-  button.ghost { background: var(--panel2); border: 1px solid var(--line); color: var(--text); }
+  .chip { font-size: 11.5px; padding: 3px 9px; border-radius: 999px; background: var(--panel2);
+    border: 1px solid var(--line); color: var(--muted); font-family: var(--mono); }
+  .chip.tier { color: var(--cyan); border-color: rgba(34,211,238,.3); background: rgba(34,211,238,.06); }
+  .chip.signer { color: #c4b5fd; border-color: var(--accent-line); background: var(--accent-soft); font-weight: 700; }
+
+  /* ---------- forms & buttons ---------- */
+  label { display: block; font-size: 12px; color: var(--muted); margin: 0 0 5px;
+    text-transform: uppercase; letter-spacing: .5px; font-weight: 600; }
+  .form4 { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(148px, 1fr)); }
+  input, select { width: 100%; background: var(--bg2); color: var(--text);
+    border: 1px solid var(--line2); border-radius: 9px; padding: 10px 11px; font-size: 14.5px;
+    font-family: var(--mono); transition: border-color .12s, box-shadow .12s; }
+  input:hover, select:hover { border-color: rgba(255,255,255,.22); }
+  input:focus, select:focus { outline: none; border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(139,92,246,.18); }
+  button { background: var(--accent); color: #fff; border: 0; border-radius: 9px;
+    padding: 10px 15px; font-size: 14px; font-weight: 600; cursor: pointer;
+    transition: filter .12s, transform .06s; line-height: 1.3; }
+  button:hover { filter: brightness(1.12); }
+  button:active { transform: translateY(1px); }
+  button:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+  button.ghost { background: var(--panel2); border: 1px solid var(--line2); color: var(--text); }
+  button.ghost:hover { background: #1d212c; filter: none; }
   button.good { background: #059669; }
   button.bad { background: #dc2626; }
-  button.cyan { background: #0891b2; }
-  .btnrow { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; align-items: center; }
+  button.cyan { background: #0e7490; }
+  .btnrow { display: flex; gap: 9px; margin-top: 14px; flex-wrap: wrap; align-items: center; }
+  .callout { color: var(--muted); font-size: 12.5px; line-height: 1.5; }
+  .callout .mono { font-family: var(--mono); color: var(--dim); font-size: 11.5px; }
+
+  /* ---------- tables ---------- */
+  .tblwrap { overflow-x: auto; margin: 0 -4px; padding: 0 4px; }
   table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
-  th { text-align: left; color: var(--muted); font-weight: 600; font-size: 11.5px;
-    text-transform: uppercase; letter-spacing: .8px; padding: 8px 8px; border-bottom: 1px solid var(--line); }
-  td { padding: 9px 8px; border-bottom: 1px solid rgba(38,48,73,.6); vertical-align: middle; }
-  tr:last-child td { border-bottom: 0; }
-  .mono { font-family: var(--mono); }
-  .pill { display: inline-block; font-size: 11.5px; padding: 2px 8px; border-radius: 999px;
-    border: 1px solid var(--line); color: var(--muted); }
-  .pill.open { color: var(--good); border-color: rgba(52,211,153,.4); }
-  .pill.taken { color: var(--accent2); border-color: rgba(34,211,238,.4); }
-  .pill.active { color: var(--accent2); border-color: rgba(34,211,238,.4); }
-  .pill.settled { color: var(--good); border-color: rgba(52,211,153,.4); }
-  .pill.defaulted, .pill.cancelled { color: var(--bad); border-color: rgba(248,113,113,.4); }
-  .empty { color: var(--muted); font-style: italic; padding: 14px 4px; font-size: 13.5px; }
+  th { text-align: left; color: var(--dim); font-weight: 600; font-size: 11px;
+    text-transform: uppercase; letter-spacing: .9px; padding: 8px 10px;
+    border-bottom: 1px solid var(--line2); white-space: nowrap; }
+  td { padding: 11px 10px; border-bottom: 1px solid rgba(255,255,255,.05); vertical-align: top; }
+  tbody tr:last-child td { border-bottom: 0; }
+  tbody tr { transition: background .1s; }
+  tbody tr:hover td { background: rgba(255,255,255,.022); }
+  #offers-table th:nth-child(2), #offers-table th:nth-child(3),
+  #offers-table th:nth-child(4), #offers-table th:nth-child(5),
+  #loans-table th:nth-child(2), #loans-table th:nth-child(3),
+  #loans-table th:nth-child(4), #loans-table th:nth-child(5) { text-align: right; }
+  #offers-table td:nth-child(2), #offers-table td:nth-child(3),
+  #offers-table td:nth-child(4), #offers-table td:nth-child(5),
+  #loans-table td:nth-child(2), #loans-table td:nth-child(3),
+  #loans-table td:nth-child(4), #loans-table td:nth-child(5) { text-align: right;
+    font-variant-numeric: tabular-nums; }
+  td .mono, .mono { font-family: var(--mono); }
+  td button { padding: 7px 11px; font-size: 12.5px; border-radius: 8px; }
+  .pill { display: inline-block; font-size: 11px; font-weight: 700; padding: 3px 9px;
+    border-radius: 999px; border: 1px solid var(--line2); color: var(--muted);
+    text-transform: uppercase; letter-spacing: .6px; white-space: nowrap; }
+  .pill.open { color: var(--good); border-color: rgba(52,211,153,.4); background: rgba(52,211,153,.08); }
+  .pill.taken { color: var(--cyan); border-color: rgba(34,211,238,.4); background: rgba(34,211,238,.07); }
+  .pill.active { color: var(--warn); border-color: rgba(251,191,36,.4); background: rgba(251,191,36,.07); }
+  .pill.settled { color: var(--good); border-color: rgba(52,211,153,.35); background: rgba(52,211,153,.05); }
+  .pill.defaulted { color: var(--bad); border-color: rgba(248,113,113,.4); background: rgba(248,113,113,.08); }
+  .pill.cancelled { color: var(--dim); border-color: var(--line2); background: rgba(255,255,255,.03); }
+  .empty { color: var(--dim); padding: 20px 14px; font-size: 13px; text-align: center;
+    border: 1px dashed var(--line2); border-radius: 10px; background: rgba(255,255,255,.014);
+    margin-top: 10px; }
+
+  /* ---------- toasts ---------- */
   #toasts { position: fixed; right: 18px; bottom: 18px; z-index: 50; display: flex;
-    flex-direction: column; gap: 8px; max-width: 460px; }
-  .toast { padding: 11px 14px; border-radius: 10px; font-size: 13.5px; border: 1px solid;
-    background: var(--panel); box-shadow: 0 10px 30px rgba(0,0,0,.4); animation: pop .18s ease; }
-  .toast.err { border-color: rgba(248,113,113,.6); color: #fecaca; }
-  .toast.ok { border-color: rgba(52,211,153,.6); color: #a7f3d0; }
+    flex-direction: column; gap: 8px; max-width: min(460px, calc(100vw - 36px)); }
+  .toast { padding: 12px 15px; border-radius: 11px; font-size: 13.5px; border: 1px solid;
+    background: var(--panel); box-shadow: 0 14px 40px rgba(0,0,0,.5); animation: pop .18s ease;
+    line-height: 1.45; }
+  .toast.err { border-color: rgba(248,113,113,.55); color: #fecaca; }
+  .toast.ok { border-color: rgba(52,211,153,.55); color: #a7f3d0; }
   @keyframes pop { from { transform: translateY(8px); opacity: 0; } }
-  #log { background: #0a0d13; border: 1px solid var(--line); border-radius: 12px;
-    padding: 12px 14px; font-family: var(--mono); font-size: 12.5px; max-height: 260px;
-    overflow-y: auto; white-space: pre-wrap; word-break: break-word; }
-  .logline { padding: 3px 0; border-bottom: 1px dashed rgba(38,48,73,.5); }
-  .logline .ep { color: var(--accent2); }
-  .logline .m { color: var(--accent); }
+
+  /* ---------- log ---------- */
+  #log { background: var(--bg2); border: 1px solid var(--line); border-radius: 10px;
+    padding: 12px 14px; font-family: var(--mono); font-size: 12.5px; height: 300px;
+    overflow-y: auto; white-space: pre-wrap; word-break: break-word; line-height: 1.55; }
+  #log:empty { display: grid; place-items: center; color: var(--dim); font-style: italic;
+    font-family: system-ui, sans-serif; font-size: 13px; white-space: normal; }
+  #log:empty::before { content: "No calls yet — every click below logs the exact Ootle method it maps to."; }
+  .logline { padding: 3px 0; border-bottom: 1px dashed rgba(255,255,255,.05); }
+  .logline:last-child { border-bottom: 0; }
+  .logline .ep { color: var(--cyan); }
+  .logline .m { color: #c4b5fd; font-weight: 600; }
   .logline .d { color: var(--muted); }
-  .invariant { display: flex; gap: 14px; align-items: center; flex-wrap: wrap;
-    font-family: var(--mono); font-size: 13.5px; color: var(--muted); }
-  .invariant b { color: var(--text); }
-  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 6px; }
+
+  /* ---------- clock / kv ---------- */
+  .kv { display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    font-size: 13.5px; padding: 9px 0; border-bottom: 1px dashed var(--line); }
+  .kv:last-of-type { border-bottom: 0; }
+  .kv span:first-child { color: var(--muted); }
+  .kv b { font-family: var(--mono); font-size: 15px; letter-spacing: -.2px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 7px; }
   .dot.good { background: var(--good); box-shadow: 0 0 8px var(--good); }
   .dot.bad { background: var(--bad); box-shadow: 0 0 8px var(--bad); }
-  .guide-step { display: flex; gap: 10px; padding: 9px 4px; border-bottom: 1px dashed rgba(38,48,73,.6);
-    font-size: 13.5px; color: var(--muted); }
-  .guide-step:last-child { border-bottom: 0; }
-  .guide-step .n { color: var(--accent); font-weight: 700; font-family: var(--mono); }
-  .guide-step.done { color: var(--text); }
-  .guide-step.done .n { color: var(--good); }
-  .receipt { display: inline-flex; align-items: center; gap: 6px; background: linear-gradient(135deg, rgba(139,92,246,.18), rgba(34,211,238,.12));
-    border: 1px solid rgba(139,92,246,.4); color: var(--text); font-size: 12px; padding: 3px 9px;
-    border-radius: 8px; margin: 3px 4px 0 0; font-family: var(--mono); }
-  .hint { font-size: 11.5px; color: var(--muted); text-align: right; margin-top: 4px; line-height: 1.35; }
+
+  /* ---------- receipts & hints ---------- */
+  .receipt { display: inline-flex; align-items: center; gap: 6px;
+    background: linear-gradient(135deg, rgba(139,92,246,.16), rgba(34,211,238,.1));
+    border: 1px solid rgba(139,92,246,.35); color: var(--text); font-size: 11.5px;
+    padding: 4px 10px; border-radius: 8px; margin: 4px 5px 0 0; font-family: var(--mono); }
+  .hint { font-size: 11.5px; color: var(--dim); margin-top: 5px; line-height: 1.45; }
   .hint.ok { color: #6ee7b7; }
-  .stats { display: flex; gap: 10px; flex-wrap: wrap; margin: 4px 0 12px; }
-  .stat { background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px;
-    font-family: var(--mono); font-size: 12.5px; color: var(--text); }
-  .stat b { color: var(--good); }
-  .diagram { background: #0a0d13; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px;
-    font-family: var(--mono); font-size: 12px; color: var(--muted); overflow-x: auto; line-height: 1.45; }
-  #blueprint-code { background: #0a0d13; border: 1px solid var(--line); border-radius: 10px; padding: 14px;
-    font-family: var(--mono); font-size: 12px; color: #c9d4ef; max-height: 460px; overflow: auto;
-    white-space: pre; line-height: 1.5; margin: 8px 0 0; }
-  details summary { cursor: pointer; color: var(--accent2); font-size: 13.5px; font-weight: 600; }
-  footer { color: var(--muted); font-size: 13px; border-top: 1px solid var(--line);
-    padding: 18px 24px 34px; max-width: 1240px; margin: 0 auto; }
-  footer code { color: var(--accent2); }
-  .kv { display: flex; justify-content: space-between; font-size: 13.5px; padding: 4px 0; }
-  .kv span:first-child { color: var(--muted); }
-  .kv .mono { font-family: var(--mono); }
+
+  /* ---------- credits ---------- */
+  .cred { background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 13px 14px; }
+  .cred .who2 { display: flex; align-items: center; gap: 9px; margin-bottom: 8px; }
+  .cred .pav2 { width: 26px; height: 26px; border-radius: 50%; flex: none;
+    background: linear-gradient(135deg, var(--accent), #6366f1);
+    display: grid; place-items: center; font-weight: 800; font-size: 12px; color: #fff; }
+  .cred .nm { font-weight: 700; font-size: 14.5px; }
+  .cred .rl { color: var(--muted); font-size: 11.5px; }
+
+  /* ---------- blueprint ---------- */
+  .stats { display: grid; gap: 10px; margin: 0 0 14px;
+    grid-template-columns: repeat(auto-fit, minmax(215px, 1fr)); }
+  .stat { background: var(--panel2); border: 1px solid var(--line); border-radius: 10px;
+    padding: 11px 14px; font-family: var(--mono); font-size: 12px; color: var(--muted);
+    line-height: 1.5; }
+  .stat b { color: var(--good); font-size: 14.5px; letter-spacing: -.3px; }
+  .diagram { position: relative; background: var(--bg2); border: 1px solid var(--line);
+    border-radius: 10px; padding: 40px 16px 16px; font-family: var(--mono); font-size: 12px;
+    color: var(--muted); overflow-x: auto; line-height: 1.5; }
+  .diagram::before { content: "state machine · template/src/lib.rs"; position: absolute;
+    top: 0; left: 0; right: 0; padding: 8px 14px; font-size: 10.5px; letter-spacing: .8px;
+    text-transform: uppercase; color: var(--dim); border-bottom: 1px solid var(--line);
+    background: rgba(255,255,255,.03); border-radius: 9px 9px 0 0; font-family: system-ui, sans-serif;
+    font-weight: 700; }
+  details { margin-top: 14px; border: 1px solid var(--line); border-radius: 10px;
+    background: rgba(255,255,255,.015); }
+  details summary { cursor: pointer; padding: 12px 15px; color: var(--cyan); font-size: 13.5px;
+    font-weight: 600; list-style: none; user-select: none; }
+  details summary::-webkit-details-marker { display: none; }
+  details summary::before { content: "▸ "; color: var(--dim); }
+  details[open] summary::before { content: "▾ "; }
+  details summary:hover { color: #67e8f9; }
+  #blueprint-code { background: var(--bg2); border-top: 1px solid var(--line);
+    padding: 16px; margin: 0; font-family: var(--mono); font-size: 12px; color: #c9d4ef;
+    max-height: 520px; overflow: auto; white-space: pre; line-height: 1.55; border-radius: 0 0 9px 9px; }
+
+  /* ---------- footer ---------- */
+  footer { border-top: 1px solid var(--line); background: var(--bg2); margin-top: 8px; }
+  .foot-in { max-width: 1240px; margin: 0 auto; padding: 22px 24px 36px;
+    display: grid; gap: 18px; }
+  @media (min-width: 900px) { .foot-in { grid-template-columns: 1.6fr 1fr; } }
+  footer .limits { color: var(--muted); font-size: 13px; line-height: 1.6; }
+  footer .limits b { color: var(--text); }
+  footer .limits code { color: var(--cyan); }
+  .foot-links { display: flex; flex-direction: column; gap: 8px; font-size: 13.5px; }
+  .foot-links a { color: var(--muted); text-decoration: none; }
+  .foot-links a:hover { color: var(--text); }
+  .foot-links .k { color: var(--dim); font-size: 11px; text-transform: uppercase;
+    letter-spacing: .8px; font-weight: 700; margin-bottom: 2px; }
 </style>
 </head>
 <body>
-<header>
-  <div class="brand">
-    <h1>Vouch<span>.</span></h1>
-    <div class="tag">Peer-to-peer loans where your <b>repayment history is your collateral</b> — on Tari&nbsp;Ootle.</div>
+
+<nav class="nav">
+  <div class="nav-in">
+    <a class="logo" href="#">Vouch<span>.</span></a>
+    <a class="lnk" href="#sec-signers">Signers</a>
+    <a class="lnk" href="#sec-market">Market</a>
+    <a class="lnk" href="#sec-loans">Loans</a>
+    <a class="lnk" href="#sec-credit">Credit</a>
+    <a class="lnk" href="#sec-log">Log</a>
+    <a class="lnk" href="#sec-blueprint">Blueprint</a>
+    <span class="spacer"></span>
+    <a class="gh" href="https://github.com/giwamuhammed85-png/vouch" target="_blank" rel="noopener">GitHub ↗</a>
   </div>
-  <div class="badges">
-    <span class="badge demo">DEMO MODE — walletless simulation, no network, no keys</span>
-    <span class="badge">mirrors <code>template/src/lib.rs</code> rule-for-rule</span>
-    <span class="badge ok" id="inv-badge">vault invariant ✓</span>
-    <span class="badge ok">ownerless · OwnerRule::None · no admin · no upgrades</span>
-    <span class="badge">14/14 engine tests · 15/15 parity · WASM 293 KiB</span>
+</nav>
+
+<header class="hero">
+  <div class="hero-in">
+    <h1>Vouch<span>.</span></h1>
+    <div class="tag">Peer-to-peer loans where your <b>repayment history is your collateral</b> — on Tari&nbsp;Ootle. Repay on time, your tier rises and unsecured credit opens up. Miss the deadline, the lender keeps the collateral and your tier drops. <b>The chain enforces both.</b></div>
+    <div class="badges">
+      <span class="badge demo">DEMO MODE — walletless simulation, no network, no keys</span>
+      <span class="badge">mirrors template/src/lib.rs rule-for-rule</span>
+      <span class="badge ok" id="inv-badge">vault invariant ✓</span>
+      <span class="badge ok">ownerless · OwnerRule::None · no admin</span>
+      <span class="badge">14/14 engine tests · 17/17 parity · WASM 293 KiB</span>
+    </div>
+    <div class="cta">
+      <button id="btn-seed">🧪 Load judge scenario</button>
+      <button class="cyan" id="btn-guide">▶ Run guided demo</button>
+      <button class="ghost" id="btn-reset">↺ Reset</button>
+      <span class="sub">one click, full board · every button below stays live</span>
+    </div>
+    <div id="guide-narr"></div>
   </div>
 </header>
 
 <main>
-  <h2>1 · Choose a signer &nbsp;→&nbsp; every call is signed by the active persona</h2>
-  <div class="row row3" id="personas"></div>
+  <!-- 1 · signers -->
+  <section id="sec-signers" class="row row3" style="margin-bottom:14px">
+    <div class="sec-h" style="grid-column:1/-1;margin-bottom:2px">
+      <span class="sec-n">1</span><span class="sec-t">Choose a signer</span>
+      <span class="sec-sub">every call is signed by the active persona — click a card to switch</span>
+    </div>
+  </section>
+  <div class="row row3" id="personas" style="margin-top:10px"></div>
 
+  <!-- 2 · market  ·  3 · clock -->
   <div class="row row2">
-    <section class="card">
-      <h2 style="margin-top:0">2 · Credit market</h2>
-      <div class="row" style="grid-template-columns: 1fr 1fr 1fr 1fr; gap:8px">
-        <div><label>Principal (TARI)</label><input id="f-principal" value="10" /></div>
-        <div><label>Borrower repays</label><input id="f-repay" value="12" /></div>
-        <div><label>Duration (epochs)</label><input id="f-duration" value="10" /></div>
-        <div><label>Collateral (0 = unsecured)</label><input id="f-collateral" value="5" /></div>
+    <section class="card" id="sec-market">
+      <div class="sec-h"><span class="sec-n">2</span><span class="sec-t">Credit market</span>
+        <span class="sec-sub">lenders fund offers, borrowers take them</span></div>
+      <div class="form4">
+        <div><label for="f-principal">Principal (TARI)</label><input id="f-principal" value="10" /></div>
+        <div><label for="f-repay">Borrower repays</label><input id="f-repay" value="12" /></div>
+        <div><label for="f-duration">Duration (epochs)</label><input id="f-duration" value="10" /></div>
+        <div><label for="f-collateral">Collateral (0 = unsecured)</label><input id="f-collateral" value="5" /></div>
       </div>
       <div class="btnrow">
-        <button id="btn-create">Create offer (lender funds it)</button>
-        <span style="color:var(--muted);font-size:12.5px">→ <span class="mono">create_offer(Bucket, total_repay, epochs, collateral, account)</span></span>
+        <button id="btn-create">Create offer <span style="font-weight:400;opacity:.75">(lender funds it)</span></button>
+        <span class="callout">→ <span class="mono">create_offer(Bucket, total_repay, epochs, collateral, account)</span></span>
       </div>
-      <div style="margin-top:14px; overflow-x:auto">
+      <div class="tblwrap" style="margin-top:14px">
         <table id="offers-table">
-          <thead><tr><th>#</th><th>Principal</th><th>Repays</th><th>Epochs</th><th>Collateral</th><th>State</th><th></th></tr></thead>
+          <thead><tr><th>#</th><th>Principal</th><th>Repays</th><th>Epochs</th><th>Collateral</th><th>State</th><th style="text-align:right">Action</th></tr></thead>
           <tbody></tbody>
         </table>
         <div class="empty" id="offers-empty">No offers yet — create the first one above.</div>
       </div>
     </section>
 
-    <section class="card">
-      <h2 style="margin-top:0">3 · Consensus clock</h2>
-      <div class="kv"><span>Current epoch</span><b class="mono" id="epoch">100</b></div>
-      <div class="kv"><span>Vault balance</span><b class="mono" id="vault">0</b></div>
-      <div class="kv"><span>Expected (invariant)</span><b class="mono" id="expected">0</b></div>
+    <section class="card" id="sec-clock">
+      <div class="sec-h"><span class="sec-n">3</span><span class="sec-t">Consensus clock</span>
+        <span class="sec-sub">epochs drive every deadline</span></div>
+      <div class="kv"><span>Current epoch</span><b id="epoch">100</b></div>
+      <div class="kv"><span>Vault balance</span><b id="vault">0</b></div>
+      <div class="kv"><span>Expected (invariant)</span><b id="expected">0</b></div>
       <div class="btnrow">
         <button class="ghost" id="ep1">+1 epoch</button>
         <button class="ghost" id="ep10">+10 epochs</button>
         <button class="ghost" id="ep50">+50 epochs</button>
       </div>
-      <p style="color:var(--muted);font-size:12.5px;margin:12px 0 0">
-        Epochs drive every deadline: <span class="mono">Consensus::current_epoch()</span>.
-        Advance past a loan's deadline to see the default path — or try to repay late and watch it refuse.
-      </p>
-
-      <h2>4 · Guided demo &amp; judge board</h2>
-      <div class="btnrow" style="margin-top:2px">
-        <button id="btn-guide">▶ Run guided demo</button>
-        <button class="cyan" id="btn-seed">🧪 Load judge scenario</button>
-        <button class="ghost" id="btn-reset">Reset</button>
-      </div>
-      <div id="guide-narr" style="color:var(--accent2);font-size:13.5px;margin-top:10px;min-height:36px"></div>
-      <p style="color:var(--muted);font-size:12.5px;margin:6px 0 0">
-        <b style="color:var(--text)">Judge scenario</b> seeds a full board instantly: tier-2 borrower with
-        2 receipts, a mid-repay loan (collect now), a past-deadline loan (default it), a historical default
-        profile, and open secured + unsecured offers — every button live. State persists in your browser
-        until you hit Reset.
+      <p class="callout" style="margin:14px 0 0">
+        Advance past a loan's deadline to see the default path — or try a late repay and watch the
+        exact on-chain refusal: <span class="mono">“repayment window has passed; loan is in default”</span>
       </p>
     </section>
   </div>
 
-  <section class="card" style="margin-top:14px">
-    <h2 style="margin-top:0">5 · Loans</h2>
-    <div style="overflow-x:auto">
+  <!-- 4 · loans -->
+  <section class="card" id="sec-loans" style="margin-bottom:14px">
+    <div class="sec-h"><span class="sec-n">4</span><span class="sec-t">Loans</span>
+      <span class="sec-sub">repay in the window · collect mid-flight · settle or default permissionlessly</span></div>
+    <div class="tblwrap">
       <table id="loans-table">
-        <thead><tr><th>#</th><th>Principal</th><th>Remaining</th><th>Collateral</th><th>Uncollected</th><th>Deadline</th><th>State</th><th>Actions</th></tr></thead>
+        <thead><tr><th>#</th><th>Principal</th><th>Remaining</th><th>Collateral</th><th>Uncollected</th><th>Deadline</th><th>State</th><th style="text-align:right">Actions</th></tr></thead>
         <tbody></tbody>
       </table>
       <div class="empty" id="loans-empty">No loans yet — accept an offer in the market.</div>
     </div>
   </section>
 
-  <div class="row row2" style="margin-top:14px">
-    <section class="card">
-      <h2 style="margin-top:0">6 · Credit profiles <span style="color:var(--muted);font-weight:400;text-transform:none;letter-spacing:0">— tier = settled − defaults; unsecured limit = tier × 10 TARI</span></h2>
-      <div id="credits" class="row row3" style="gap:10px"></div>
+  <!-- 5 · credit  ·  6 · log -->
+  <div class="row row2-even">
+    <section class="card" id="sec-credit">
+      <div class="sec-h"><span class="sec-n">5</span><span class="sec-t">Credit profiles</span>
+        <span class="sec-sub">tier = settled − defaults · unsecured limit = tier × 10 TARI</span></div>
+      <div id="credits" class="row row3" style="gap:10px;margin:0"></div>
     </section>
-    <section class="card">
-      <h2 style="margin-top:0">7 · Transaction log <span style="color:var(--muted);font-weight:400;text-transform:none;letter-spacing:0">— each line is the Ootle call your click just made</span></h2>
+    <section class="card" id="sec-log">
+      <div class="sec-h"><span class="sec-n">6</span><span class="sec-t">Transaction log</span>
+        <span class="sec-sub">each line is the Ootle call your click just made</span></div>
       <div id="log"></div>
     </section>
   </div>
 
-  <section class="card" style="margin-top:14px">
-    <h2 style="margin-top:0">8 · On-chain blueprint — the real component, not a mock-up</h2>
+  <!-- 7 · blueprint -->
+  <section class="card" id="sec-blueprint">
+    <div class="sec-h"><span class="sec-n">7</span><span class="sec-t">On-chain blueprint</span>
+      <span class="sec-sub">the real component, not a mock-up</span></div>
     <div class="stats">
-      <span class="stat"><b>14/14</b> engine tests · official Ootle engine, in-process</span>
-      <span class="stat"><b>15/15</b> simulation parity tests</span>
-      <span class="stat"><b>293 KiB</b> release WASM</span>
-      <span class="stat">tari_template_lib <b>0.42</b></span>
-      <span class="stat">ownerless: OwnerRule::<b>None</b></span>
+      <span class="stat"><b>14/14</b><br>engine tests · official Ootle engine, in-process</span>
+      <span class="stat"><b>17/17</b><br>simulation parity tests (node --test)</span>
+      <span class="stat"><b>293 KiB</b><br>release WASM · tari_template_lib 0.42</span>
+      <span class="stat">ownerless<br>OwnerRule::<b>None</b> · no admin · no upgrades</span>
     </div>
     <div class="diagram">OFFER   create_offer ──▶ Open ──cancel(lender)──▶ Cancelled (principal → lender)
                         │ accept_secured (collateral ≥ required)
@@ -254,19 +412,30 @@
 
 VAULT  balance = Σ open offers' principal + Σ active loans' (collateral + uncollected)
        …and after every full lifecycle the tests assert that balance is exactly ZERO.</div>
-    <details style="margin-top:12px">
-      <summary>template/src/lib.rs — the exact Rust that compiles to the WASM (704 lines, click to expand)</summary>
+    <details>
+      <summary>template/src/lib.rs — the exact Rust that compiles to the WASM (704 lines)</summary>
       <pre id="blueprint-code"></pre>
     </details>
   </section>
 </main>
 
 <footer>
-  <b style="color:var(--text)">Honest limits of this demo:</b> it is a browser simulation of the on-chain rules — no wallet,
-  no network, no fees, and amounts are plain (non-private). The real thing is the Rust template in
-  <code>template/</code>, verified by N engine tests against the official Ootle engine
-  (<code>cargo test</code>). Payout addresses in the simulation are demo personas, not real accounts.
-  MIT licence. Built for the Tari November Build Contest: MVP.
+  <div class="foot-in">
+    <div class="limits">
+      <b>Honest limits of this demo:</b> it is a browser simulation of the on-chain rules — no wallet,
+      no network, no fees, and amounts are plain (non-private). The real thing is the Rust template in
+      <code>template/</code>, verified by <b>14/14 engine tests</b> against the official Ootle engine
+      (<code>cargo test</code>). Payout addresses in the simulation are demo personas, not real accounts.
+      MIT licence. Built for the Tari November Build Contest: MVP.
+    </div>
+    <div class="foot-links">
+      <span class="k">Project</span>
+      <a href="https://github.com/giwamuhammed85-png/vouch" target="_blank" rel="noopener">Source code (MIT) ↗</a>
+      <a href="MECHANISM.md" target="_blank">MECHANISM.md — state machine &amp; threat model</a>
+      <a href="https://github.com/giwamuhammed85-png/vouch/tree/main/template" target="_blank" rel="noopener">Rust template &amp; engine tests ↗</a>
+      <a href="https://community.tari.com/t/november-build-contest-thread-mvp/520" target="_blank" rel="noopener">November Build Contest ↗</a>
+    </div>
+  </div>
 </footer>
 
 <div id="toasts"></div>
@@ -346,7 +515,10 @@ function renderPersonas() {
     div.className = "card persona" + (w === signer ? " active" : "");
     div.innerHTML = `
       <div class="who">
-        <div><div class="name">${esc(w.name)}</div><div class="role">${esc(w.role)} · ${esc(w.account)}</div></div>
+        <div class="who-left">
+          <div class="pav">${esc(w.name[0])}</div>
+          <div><div class="name">${esc(w.name)}</div><div class="role">${esc(w.role)} · ${esc(w.account)}</div></div>
+        </div>
         ${w === signer ? '<span class="chip signer">SIGNING</span>' : ""}
       </div>
       <div class="bal">${fmt(w.wallet)} <small>· ${w.receipts.length} receipt(s)</small></div>
@@ -384,7 +556,7 @@ function renderOffers() {
         action = `<button class="good" data-act="accept-s" data-id="${o.id}">Accept + ${fmt(o.collateralRequired)} collateral</button>`;
       }
     } else {
-      action = `<span style="color:var(--muted);font-size:12.5px">${isLender ? "yours" : "closed"}</span>`;
+      action = `<span style="color:var(--dim);font-size:12.5px">${isLender ? "yours" : "closed"}</span>`;
     }
     tr.innerHTML = `
       <td class="mono">${o.id}</td>
@@ -449,9 +621,9 @@ function renderLoans() {
       }
       action = bits.join(" ") + hints.map((h) => `<div class="hint">${h}</div>`).join("");
     } else if (l.state === "Defaulted") {
-      action = `<span style="color:var(--muted);font-size:12.5px">closed — ${fmt(l.remaining)} written off</span>`;
+      action = `<span style="color:var(--dim);font-size:12.5px">closed — ${fmt(l.remaining)} written off</span>`;
     } else {
-      action = `<span style="color:var(--muted);font-size:12.5px">closed</span>`;
+      action = `<span style="color:var(--dim);font-size:12.5px">closed</span>`;
     }
     const remainingCell = l.state === "Defaulted"
       ? `<span style="color:var(--bad)">${fmt(l.remaining)} written off</span>`
@@ -491,11 +663,12 @@ function renderCredits() {
     const receipts = w.receipts.map(r =>
       `<span class="receipt">◆ VCR #${r.receiptId} · tier ${r.tier} · epoch ${r.epoch}</span>`).join("");
     el.innerHTML += `
-      <div class="card" style="background:var(--panel2);padding:12px">
-        <div style="font-weight:700">${esc(w.name)} <span style="color:var(--muted);font-weight:400;font-size:12.5px">${esc(w.role)}</span></div>
-        <div class="kv"><span>tier (settled − defaults)</span><b class="mono" style="color:var(--accent2)">${c.tier} = ${c.settled} − ${c.defaults}</b></div>
-        <div class="kv"><span>max unsecured</span><b class="mono">${fmt(c.max_unsecured)}</b></div>
-        <div>${receipts || '<span style="color:var(--muted);font-size:12.5px">no receipts yet</span>'}</div>
+      <div class="cred">
+        <div class="who2"><div class="pav2">${esc(w.name[0])}</div>
+          <div><div class="nm">${esc(w.name)}</div><div class="rl">${esc(w.role)}</div></div></div>
+        <div class="kv"><span>tier (settled − defaults)</span><b style="color:var(--cyan)">${c.tier} = ${c.settled} − ${c.defaults}</b></div>
+        <div class="kv"><span>max unsecured</span><b>${fmt(c.max_unsecured)}</b></div>
+        <div>${receipts || '<span style="color:var(--dim);font-size:12.5px">no receipts yet</span>'}</div>
       </div>`;
   }
 }
