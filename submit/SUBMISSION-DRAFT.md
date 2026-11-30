@@ -11,7 +11,7 @@
 
 **MVP app (live demo, no wallet needed):** [https://giwamuhammed85-png.github.io/vouch/](https://giwamuhammed85-png.github.io/vouch/)
 
-**Tari payment address:** `[YOUR_TARI_ADDRESS]`
+**Tari payment address:** `1215xczki5YP7PsH1iyRaLV9BLcaByBiYL444oKU91REyGhzfKGWEsypTBEgu97nS1JefXjuWvqha9nNysyE3YYdQb3`
 
 **Announcement:** [BLUESKY / REDDIT / MEDIUM / YOUTUBE LINK — one of these four is required]
 
@@ -41,7 +41,7 @@ Vouch is peer-to-peer lending where the borrower's repayment history *is* the co
 - Rust template (`tari_template_lib` 0.42) compiled to WASM.
 - **14 engine tests** on the official Ootle engine in-process via `tari_template_test_tooling` 0.57 — no node, no faucet, no funds needed (`cargo test` in `template/`).
 - Walletless browser MVP: three personas (lender / borrower / stranger), live offer book, loan actions, consensus-epoch control, credit profiles with receipts, and a transaction log where every line is the Ootle call the click maps to. A guided demo walks secured loan → mid-flight collection → settlement + receipt → unsecured loan → default → tier drop in ~20 seconds.
-- **15 simulation parity tests** (`node --test web/engine.test.mjs`) running the same scenarios, numbers and refusal messages as the Rust engine tests.
+- **17 simulation parity tests** (`node --test web/engine.test.mjs`) running the same scenarios, numbers and refusal messages as the Rust engine tests.
 - `docs/MECHANISM.md`: state machine, money-flow invariant table, 13-case threat matrix, honest v1 limitations.
 
 **Honest notes**
