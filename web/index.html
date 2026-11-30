@@ -1,0 +1,487 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Vouch — lending with credit history on Tari Ootle</title>
+<meta name="description" content="Vouch: peer-to-peer loans where your repayment history is your collateral. A Tari Ootle MVP contest entry — walletless simulation of the on-chain template." />
+<style>
+  :root {
+    --bg: #0b0e14;
+    --panel: #131826;
+    --panel2: #1a2134;
+    --line: #263049;
+    --text: #e8ecf6;
+    --muted: #93a0bd;
+    --accent: #8b5cf6;
+    --accent2: #22d3ee;
+    --good: #34d399;
+    --bad: #f87171;
+    --warn: #fbbf24;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header {
+    padding: 26px 28px 18px; border-bottom: 1px solid var(--line);
+    background: radial-gradient(1200px 300px at 20% -50%, rgba(139,92,246,.25), transparent),
+                radial-gradient(900px 260px at 85% -60%, rgba(34,211,238,.16), transparent);
+  }
+  .brand { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+  .brand h1 { margin: 0; font-size: 30px; letter-spacing: -.5px; }
+  .brand h1 span { color: var(--accent); }
+  .brand .tag { color: var(--muted); font-size: 15px; }
+  .badges { margin-top: 10px; display: flex; gap: 8px; flex-wrap: wrap; }
+  .badge { font-size: 12px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line);
+    color: var(--muted); background: rgba(255,255,255,.03); }
+  .badge.demo { color: var(--warn); border-color: rgba(251,191,36,.45); background: rgba(251,191,36,.08); }
+  .badge.ok { color: var(--good); border-color: rgba(52,211,153,.4); background: rgba(52,211,153,.07); }
+  main { padding: 20px 24px 60px; max-width: 1240px; margin: 0 auto; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 1.4px; color: var(--muted); margin: 26px 0 10px; }
+  .row { display: grid; gap: 14px; }
+  @media (min-width: 980px) { .row3 { grid-template-columns: 1fr 1fr 1fr; } .row2 { grid-template-columns: 1.4fr 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+  .persona { cursor: pointer; transition: border-color .15s, transform .1s; position: relative; }
+  .persona:hover { border-color: #3b4767; }
+  .persona.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 8px 24px rgba(139,92,246,.15); }
+  .persona .who { display: flex; justify-content: space-between; align-items: center; }
+  .persona .name { font-weight: 700; font-size: 16px; }
+  .persona .role { color: var(--muted); font-size: 12.5px; }
+  .persona .bal { font-family: var(--mono); font-size: 20px; margin-top: 8px; }
+  .persona .bal small { color: var(--muted); font-size: 12px; }
+  .chips { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+  .chip { font-size: 12px; padding: 2px 9px; border-radius: 999px; background: var(--panel2);
+    border: 1px solid var(--line); color: var(--muted); }
+  .chip.tier { color: var(--accent2); border-color: rgba(34,211,238,.35); }
+  .chip.signer { color: var(--accent); border-color: rgba(139,92,246,.5); font-weight: 600; }
+  label { display: block; font-size: 12.5px; color: var(--muted); margin: 10px 0 4px; }
+  input, select {
+    width: 100%; background: var(--panel2); color: var(--text); border: 1px solid var(--line);
+    border-radius: 8px; padding: 9px 10px; font-size: 14.5px; font-family: var(--mono);
+  }
+  input:focus, select:focus { outline: none; border-color: var(--accent); }
+  button {
+    background: var(--accent); color: #fff; border: 0; border-radius: 8px; padding: 10px 14px;
+    font-size: 14px; font-weight: 600; cursor: pointer; transition: filter .12s;
+  }
+  button:hover { filter: brightness(1.1); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button.ghost { background: var(--panel2); border: 1px solid var(--line); color: var(--text); }
+  button.good { background: #059669; }
+  button.bad { background: #dc2626; }
+  button.cyan { background: #0891b2; }
+  .btnrow { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; align-items: center; }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  th { text-align: left; color: var(--muted); font-weight: 600; font-size: 11.5px;
+    text-transform: uppercase; letter-spacing: .8px; padding: 8px 8px; border-bottom: 1px solid var(--line); }
+  td { padding: 9px 8px; border-bottom: 1px solid rgba(38,48,73,.6); vertical-align: middle; }
+  tr:last-child td { border-bottom: 0; }
+  .mono { font-family: var(--mono); }
+  .pill { display: inline-block; font-size: 11.5px; padding: 2px 8px; border-radius: 999px;
+    border: 1px solid var(--line); color: var(--muted); }
+  .pill.open { color: var(--good); border-color: rgba(52,211,153,.4); }
+  .pill.taken { color: var(--accent2); border-color: rgba(34,211,238,.4); }
+  .pill.active { color: var(--accent2); border-color: rgba(34,211,238,.4); }
+  .pill.settled { color: var(--good); border-color: rgba(52,211,153,.4); }
+  .pill.defaulted, .pill.cancelled { color: var(--bad); border-color: rgba(248,113,113,.4); }
+  .empty { color: var(--muted); font-style: italic; padding: 14px 4px; font-size: 13.5px; }
+  #toasts { position: fixed; right: 18px; bottom: 18px; z-index: 50; display: flex;
+    flex-direction: column; gap: 8px; max-width: 460px; }
+  .toast { padding: 11px 14px; border-radius: 10px; font-size: 13.5px; border: 1px solid;
+    background: var(--panel); box-shadow: 0 10px 30px rgba(0,0,0,.4); animation: pop .18s ease; }
+  .toast.err { border-color: rgba(248,113,113,.6); color: #fecaca; }
+  .toast.ok { border-color: rgba(52,211,153,.6); color: #a7f3d0; }
+  @keyframes pop { from { transform: translateY(8px); opacity: 0; } }
+  #log { background: #0a0d13; border: 1px solid var(--line); border-radius: 12px;
+    padding: 12px 14px; font-family: var(--mono); font-size: 12.5px; max-height: 260px;
+    overflow-y: auto; white-space: pre-wrap; word-break: break-word; }
+  .logline { padding: 3px 0; border-bottom: 1px dashed rgba(38,48,73,.5); }
+  .logline .ep { color: var(--accent2); }
+  .logline .m { color: var(--accent); }
+  .logline .d { color: var(--muted); }
+  .invariant { display: flex; gap: 14px; align-items: center; flex-wrap: wrap;
+    font-family: var(--mono); font-size: 13.5px; color: var(--muted); }
+  .invariant b { color: var(--text); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 6px; }
+  .dot.good { background: var(--good); box-shadow: 0 0 8px var(--good); }
+  .dot.bad { background: var(--bad); box-shadow: 0 0 8px var(--bad); }
+  .guide-step { display: flex; gap: 10px; padding: 9px 4px; border-bottom: 1px dashed rgba(38,48,73,.6);
+    font-size: 13.5px; color: var(--muted); }
+  .guide-step:last-child { border-bottom: 0; }
+  .guide-step .n { color: var(--accent); font-weight: 700; font-family: var(--mono); }
+  .guide-step.done { color: var(--text); }
+  .guide-step.done .n { color: var(--good); }
+  .receipt { display: inline-flex; align-items: center; gap: 6px; background: linear-gradient(135deg, rgba(139,92,246,.18), rgba(34,211,238,.12));
+    border: 1px solid rgba(139,92,246,.4); color: var(--text); font-size: 12px; padding: 3px 9px;
+    border-radius: 8px; margin: 3px 4px 0 0; font-family: var(--mono); }
+  footer { color: var(--muted); font-size: 13px; border-top: 1px solid var(--line);
+    padding: 18px 24px 34px; max-width: 1240px; margin: 0 auto; }
+  footer code { color: var(--accent2); }
+  .kv { display: flex; justify-content: space-between; font-size: 13.5px; padding: 4px 0; }
+  .kv span:first-child { color: var(--muted); }
+  .kv .mono { font-family: var(--mono); }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <h1>Vouch<span>.</span></h1>
+    <div class="tag">Peer-to-peer loans where your <b>repayment history is your collateral</b> — on Tari&nbsp;Ootle.</div>
+  </div>
+  <div class="badges">
+    <span class="badge demo">DEMO MODE — walletless simulation, no network, no keys</span>
+    <span class="badge">mirrors <code>template/src/lib.rs</code> rule-for-rule</span>
+    <span class="badge ok" id="inv-badge">vault invariant ✓</span>
+  </div>
+</header>
+
+<main>
+  <h2>1 · Choose a signer &nbsp;→&nbsp; every call is signed by the active persona</h2>
+  <div class="row row3" id="personas"></div>
+
+  <div class="row row2">
+    <section class="card">
+      <h2 style="margin-top:0">2 · Credit market</h2>
+      <div class="row" style="grid-template-columns: 1fr 1fr 1fr 1fr; gap:8px">
+        <div><label>Principal (TARI)</label><input id="f-principal" value="10" /></div>
+        <div><label>Borrower repays</label><input id="f-repay" value="12" /></div>
+        <div><label>Duration (epochs)</label><input id="f-duration" value="10" /></div>
+        <div><label>Collateral (0 = unsecured)</label><input id="f-collateral" value="5" /></div>
+      </div>
+      <div class="btnrow">
+        <button id="btn-create">Create offer (lender funds it)</button>
+        <span style="color:var(--muted);font-size:12.5px">→ <span class="mono">create_offer(Bucket, total_repay, epochs, collateral, account)</span></span>
+      </div>
+      <div style="margin-top:14px; overflow-x:auto">
+        <table id="offers-table">
+          <thead><tr><th>#</th><th>Principal</th><th>Repays</th><th>Epochs</th><th>Collateral</th><th>State</th><th></th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <div class="empty" id="offers-empty">No offers yet — create the first one above.</div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2 style="margin-top:0">3 · Consensus clock</h2>
+      <div class="kv"><span>Current epoch</span><b class="mono" id="epoch">100</b></div>
+      <div class="kv"><span>Vault balance</span><b class="mono" id="vault">0</b></div>
+      <div class="kv"><span>Expected (invariant)</span><b class="mono" id="expected">0</b></div>
+      <div class="btnrow">
+        <button class="ghost" id="ep1">+1 epoch</button>
+        <button class="ghost" id="ep10">+10 epochs</button>
+        <button class="ghost" id="ep50">+50 epochs</button>
+      </div>
+      <p style="color:var(--muted);font-size:12.5px;margin:12px 0 0">
+        Epochs drive every deadline: <span class="mono">Consensus::current_epoch()</span>.
+        Advance past a loan's deadline to see the default path — or try to repay late and watch it refuse.
+      </p>
+
+      <h2>4 · Guided demo</h2>
+      <div class="btnrow" style="margin-top:2px">
+        <button id="btn-guide">▶ Run guided demo</button>
+        <button class="ghost" id="btn-reset">Reset</button>
+      </div>
+      <div id="guide-narr" style="color:var(--accent2);font-size:13.5px;margin-top:10px;min-height:20px"></div>
+    </section>
+  </div>
+
+  <section class="card" style="margin-top:14px">
+    <h2 style="margin-top:0">5 · Loans</h2>
+    <div style="overflow-x:auto">
+      <table id="loans-table">
+        <thead><tr><th>#</th><th>Principal</th><th>Remaining</th><th>Collateral</th><th>Uncollected</th><th>Deadline</th><th>State</th><th>Actions</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <div class="empty" id="loans-empty">No loans yet — accept an offer in the market.</div>
+    </div>
+  </section>
+
+  <div class="row row2" style="margin-top:14px">
+    <section class="card">
+      <h2 style="margin-top:0">6 · Credit profiles <span style="color:var(--muted);font-weight:400;text-transform:none;letter-spacing:0">— tier = settled − defaults; unsecured limit = tier × 10 TARI</span></h2>
+      <div id="credits" class="row row3" style="gap:10px"></div>
+    </section>
+    <section class="card">
+      <h2 style="margin-top:0">7 · Transaction log <span style="color:var(--muted);font-weight:400;text-transform:none;letter-spacing:0">— each line is the Ootle call your click just made</span></h2>
+      <div id="log"></div>
+    </section>
+  </div>
+</main>
+
+<footer>
+  <b style="color:var(--text)">Honest limits of this demo:</b> it is a browser simulation of the on-chain rules — no wallet,
+  no network, no fees, and amounts are plain (non-private). The real thing is the Rust template in
+  <code>template/</code>, verified by N engine tests against the official Ootle engine
+  (<code>cargo test</code>). Payout addresses in the simulation are demo personas, not real accounts.
+  MIT licence. Built for the Tari November Build Contest: MVP.
+</footer>
+
+<div id="toasts"></div>
+
+<script type="module">
+import { createEngine, createWallet, TARI, UNSECURED_UNIT, SimulationError } from "./engine.js";
+
+const tari = (n) => (n / TARI).toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 6 });
+const fmt = (n) => tari(n) + " T";
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+let engine, wallets, signer;
+
+function freshWorld() {
+  wallets = [
+    createWallet({ name: "Alice", pk: "pk_alice", account: "acc_alice", balance: 1_000 * TARI }),
+    createWallet({ name: "Bob", pk: "pk_bob", account: "acc_bob", balance: 1_000 * TARI }),
+    createWallet({ name: "Mallory", pk: "pk_mallory", account: "acc_mallory", balance: 1_000 * TARI }),
+  ];
+  wallets[0].role = "Lender";
+  wallets[1].role = "Borrower";
+  wallets[2].role = "Stranger";
+  engine = createEngine({ epoch: 100, wallets });
+  signer = wallets[0];
+}
+
+function toast(msg, kind) {
+  const el = document.createElement("div");
+  el.className = "toast " + kind;
+  el.textContent = (kind === "err" ? "✗ " : "✓ ") + msg;
+  document.getElementById("toasts").appendChild(el);
+  setTimeout(() => el.remove(), 4600);
+}
+
+function guard(fn) {
+  try { fn(); render(); }
+  catch (e) {
+    if (e instanceof SimulationError) toast(e.message, "err");
+    else toast(e.message || String(e), "err");
+    render();
+  }
+}
+
+function renderPersonas() {
+  const el = document.getElementById("personas");
+  el.innerHTML = "";
+  for (const w of wallets) {
+    const credit = engine.creditView(w.pk);
+    const div = document.createElement("div");
+    div.className = "card persona" + (w === signer ? " active" : "");
+    div.innerHTML = `
+      <div class="who">
+        <div><div class="name">${esc(w.name)}</div><div class="role">${esc(w.role)} · ${esc(w.account)}</div></div>
+        ${w === signer ? '<span class="chip signer">SIGNING</span>' : ""}
+      </div>
+      <div class="bal">${fmt(w.wallet)} <small>· ${w.receipts.length} receipt(s)</small></div>
+      <div class="chips">
+        <span class="chip tier">tier ${credit.tier}</span>
+        <span class="chip">${credit.settled} settled</span>
+        <span class="chip">${credit.defaults} default${credit.defaults === 1 ? "" : "s"}</span>
+        <span class="chip">unsecured ≤ ${fmt(credit.max_unsecured)}</span>
+      </div>`;
+    div.onclick = () => { signer = w; render(); };
+    el.appendChild(div);
+  }
+}
+
+function renderOffers() {
+  const tbody = document.querySelector("#offers-table tbody");
+  const offers = engine.listOffers();
+  document.getElementById("offers-empty").style.display = offers.length ? "none" : "block";
+  tbody.innerHTML = "";
+  for (const o of offers) {
+    const isLender = o.lender === signer.pk;
+    const tr = document.createElement("tr");
+    let action = "";
+    if (o.state === "Open") {
+      if (isLender) {
+        action = `<button class="ghost" data-act="cancel" data-id="${o.id}">Cancel</button>`;
+      } else {
+        action = o.unsecured
+          ? `<button class="cyan" data-act="accept-u" data-id="${o.id}">Accept unsecured</button>`
+          : `<button class="good" data-act="accept-s" data-id="${o.id}">Accept + ${fmt(o.collateralRequired)} collateral</button>`;
+      }
+    } else {
+      action = `<span style="color:var(--muted);font-size:12.5px">${isLender ? "yours" : "closed"}</span>`;
+    }
+    tr.innerHTML = `
+      <td class="mono">${o.id}</td>
+      <td class="mono">${fmt(o.principal)}</td>
+      <td class="mono">${fmt(o.totalRepay)} <span style="color:var(--good)">(+${fmt(o.interest)})</span></td>
+      <td class="mono">${o.durationEpochs}</td>
+      <td class="mono">${o.unsecured ? '<span class="pill">unsecured</span>' : fmt(o.collateralRequired)}</td>
+      <td><span class="pill ${o.state.toLowerCase()}">${o.state}</span></td>
+      <td style="text-align:right">${action}</td>`;
+    tbody.appendChild(tr);
+  }
+  tbody.querySelectorAll("button").forEach((b) => {
+    b.onclick = () => {
+      const id = Number(b.dataset.id);
+      if (b.dataset.act === "cancel") guard(() => engine.cancelOffer({ signer, offerId: id }));
+      if (b.dataset.act === "accept-s") {
+        const req = engine.offerView(id).collateralRequired;
+        guard(() => engine.acceptSecured({ signer, offerId: id, collateral: req }));
+      }
+      if (b.dataset.act === "accept-u") guard(() => engine.acceptUnsecured({ signer, offerId: id }));
+    };
+  });
+}
+
+function renderLoans() {
+  const tbody = document.querySelector("#loans-table tbody");
+  const loans = engine.listLoans();
+  document.getElementById("loans-empty").style.display = loans.length ? "none" : "block";
+  tbody.innerHTML = "";
+  for (const l of loans) {
+    const isLender = l.lender === signer.pk;
+    const tr = document.createElement("tr");
+    const past = engine.currentEpoch() > l.deadlineEpoch;
+    let action = "";
+    if (l.state === "Active") {
+      const bits = [];
+      if (l.remaining > 0) {
+        const amt = past ? "" : ` data-amt="${l.remaining}"`;
+        bits.push(`<button class="good" data-act="repay" data-id="${l.id}"${amt}>Repay ${past ? "(late)" : fmt(l.remaining)}</button>`);
+      } else {
+        bits.push(`<button class="cyan" data-act="settle" data-id="${l.id}">Settle → receipt</button>`);
+      }
+      if (l.uncollected > 0 && isLender)
+        bits.push(`<button class="ghost" data-act="collect" data-id="${l.id}">Collect ${fmt(l.uncollected)}</button>`);
+      if (past)
+        bits.push(`<button class="bad" data-act="default" data-id="${l.id}">Default → lender takes collateral</button>`);
+      action = bits.join(" ");
+    } else {
+      action = `<span style="color:var(--muted);font-size:12.5px">closed</span>`;
+    }
+    tr.innerHTML = `
+      <td class="mono">${l.id}</td>
+      <td class="mono">${fmt(l.principal)}</td>
+      <td class="mono">${fmt(l.remaining)}</td>
+      <td class="mono">${fmt(l.collateral)}</td>
+      <td class="mono">${fmt(l.uncollected)}</td>
+      <td class="mono">${l.deadlineEpoch} ${past ? '<span class="pill defaulted">past</span>' : ""}</td>
+      <td><span class="pill ${l.state.toLowerCase()}">${l.state}</span></td>
+      <td style="text-align:right">${action}</td>`;
+    tbody.appendChild(tr);
+  }
+  tbody.querySelectorAll("button").forEach((b) => {
+    b.onclick = () => {
+      const id = Number(b.dataset.id);
+      const act = b.dataset.act;
+      if (act === "repay") {
+        const l = engine.loanView(id);
+        const amt = b.dataset.amt !== undefined ? Number(b.dataset.amt) : l.remaining;
+        guard(() => engine.repay({ signer, loanId: id, amount: amt }));
+      }
+      if (act === "collect") guard(() => engine.collect({ signer, loanId: id }));
+      if (act === "settle") guard(() => engine.settle({ loanId: id }));
+      if (act === "default") guard(() => engine.defaultLoan({ loanId: id }));
+    };
+  });
+}
+
+function renderCredits() {
+  const el = document.getElementById("credits");
+  el.innerHTML = "";
+  for (const w of wallets) {
+    const c = engine.creditView(w.pk);
+    const receipts = w.receipts.map(r =>
+      `<span class="receipt">◆ VCR #${r.receiptId} · tier ${r.tier} · epoch ${r.epoch}</span>`).join("");
+    el.innerHTML += `
+      <div class="card" style="background:var(--panel2);padding:12px">
+        <div style="font-weight:700">${esc(w.name)} <span style="color:var(--muted);font-weight:400;font-size:12.5px">${esc(w.role)}</span></div>
+        <div class="kv"><span>tier (settled − defaults)</span><b class="mono" style="color:var(--accent2)">${c.tier} = ${c.settled} − ${c.defaults}</b></div>
+        <div class="kv"><span>max unsecured</span><b class="mono">${fmt(c.max_unsecured)}</b></div>
+        <div>${receipts || '<span style="color:var(--muted);font-size:12.5px">no receipts yet</span>'}</div>
+      </div>`;
+  }
+}
+
+function renderLog() {
+  const el = document.getElementById("log");
+  el.innerHTML = engine.state.log.slice(-90).map((e) => {
+    const d = Object.entries(e.detail || {}).map(([k, v]) => `${k}=${typeof v === "number" && v >= TARI && k.includes("amount") || k.includes("principal") || k.includes("collateral") || k.includes("repay") || k.includes("recovered") || k.includes("written") || k.includes("to_") || k.includes("remaining") || k.includes("uncollected") ? tari(v) : v}`).join(" ");
+    return `<div class="logline"><span class="ep">epoch ${e.epoch}</span> · <span class="m">${esc(e.method)}</span> <span class="d">${esc(d)}</span></div>`;
+  }).join("");
+  el.scrollTop = el.scrollHeight;
+}
+
+function renderClock() {
+  document.getElementById("epoch").textContent = engine.currentEpoch();
+  document.getElementById("vault").textContent = fmt(engine.vaultBalance());
+  document.getElementById("expected").textContent = fmt(engine.expectedVault());
+  const ok = engine.invariantOk();
+  const badge = document.getElementById("inv-badge");
+  badge.textContent = ok ? "vault invariant ✓" : "vault invariant ✗ BROKEN";
+  badge.className = ok ? "badge ok" : "badge";
+  if (!ok) badge.style.color = "var(--bad)";
+}
+
+function render() {
+  renderPersonas();
+  renderOffers();
+  renderLoans();
+  renderCredits();
+  renderLog();
+  renderClock();
+}
+
+// ---- controls ----
+document.getElementById("btn-create").onclick = () => guard(() => {
+  const principal = Math.round(Number(document.getElementById("f-principal").value) * TARI);
+  const totalRepay = Math.round(Number(document.getElementById("f-repay").value) * TARI);
+  const durationEpochs = Number(document.getElementById("f-duration").value);
+  const collateralRequired = Math.round(Number(document.getElementById("f-collateral").value) * TARI);
+  engine.createOffer({ signer, principal, totalRepay, durationEpochs, collateralRequired });
+});
+document.getElementById("ep1").onclick = () => guard(() => engine.advanceEpochs(1));
+document.getElementById("ep10").onclick = () => guard(() => engine.advanceEpochs(10));
+document.getElementById("ep50").onclick = () => guard(() => engine.advanceEpochs(50));
+document.getElementById("btn-reset").onclick = () => { freshWorld(); render(); toast("simulation reset", "ok"); };
+
+// ---- guided demo ----
+const guideSteps = [
+  { n: "Alice (lender) opens a secured offer: 10 TARI, repays 12, 10 epochs, 5 collateral.",
+    run: () => { signer = wallets[0]; engine.createOffer({ signer, principal: 10 * TARI, totalRepay: 12 * TARI, durationEpochs: 10, collateralRequired: 5 * TARI }); } },
+  { n: "Bob (borrower) accepts, locking 5 TARI of collateral. 10 TARI lands in his wallet.",
+    run: () => { signer = wallets[1]; engine.acceptSecured({ signer, offerId: 1, collateral: 5 * TARI }); } },
+  { n: "Bob repays 6 TARI. Watch Mallory try to collect it — only Alice can.",
+    run: () => { signer = wallets[1]; engine.repay({ signer, loanId: 1, amount: 6 * TARI }); },
+    after: () => { try { engine.collect({ signer: wallets[2], loanId: 1 }); } catch (e) { toast(e.message, "err"); } } },
+  { n: "Alice collects her 6 TARI mid-flight — lenders don't wait for the end.",
+    run: () => { signer = wallets[0]; engine.collect({ signer, loanId: 1 }); } },
+  { n: "Bob repays the remaining 6 — the balance hits zero.",
+    run: () => { signer = wallets[1]; engine.repay({ signer, loanId: 1, amount: 6 * TARI }); } },
+  { n: "Anyone calls settle: collateral returns to Bob, the rest goes to Alice, and a CreditReceipt NFT mints — tier 1.",
+    run: () => { signer = wallets[2]; const r = engine.settle({ loanId: 1 }); toast(`CreditReceipt #${r.receiptId} minted → Bob (tier ${r.tier})`, "ok"); } },
+  { n: "The unsecured door opens: Alice posts an offer with 0 collateral — Bob can now take it.",
+    run: () => { signer = wallets[0]; engine.createOffer({ signer, principal: 10 * TARI, totalRepay: 11 * TARI, durationEpochs: 10, collateralRequired: 0 }); } },
+  { n: "Bob accepts unsecured — no collateral, backed purely by his repayment history (limit = 1 × 10 TARI).",
+    run: () => { signer = wallets[1]; engine.acceptUnsecured({ signer, offerId: 2 }); } },
+  { n: "…and Bob goes quiet. Advance past the deadline and the lender claims everything.",
+    run: () => { engine.advanceEpochs(11); signer = wallets[0]; const r = engine.defaultLoan({ loanId: 2 }); toast(`Lender recovered ${fmt(r.payout)}; ${fmt(r.writtenOff)} written off; Bob's tier → ${engine.creditView("pk_bob").tier}`, "err"); } },
+  { n: "Done. Bob: 1 settlement + 1 default = tier 0. His next unsecured request will be refused — that's the incentive, enforced by the chain.",
+    run: () => {} },
+];
+let guideRunning = false;
+document.getElementById("btn-guide").onclick = async () => {
+  if (guideRunning) return;
+  guideRunning = true;
+  freshWorld(); render();
+  const narr = document.getElementById("guide-narr");
+  for (let i = 0; i < guideSteps.length; i++) {
+    const s = guideSteps[i];
+    narr.textContent = `step ${i + 1}/${guideSteps.length}: ${s.n}`;
+    try { s.run(); } catch (e) { toast(e.message, "err"); }
+    render();
+    await new Promise((r) => setTimeout(r, 1900));
+    try { s.after?.(); } catch {}
+    render();
+  }
+  narr.textContent = "guided demo complete — now try it yourself (switch signers above!)";
+  guideRunning = false;
+};
+
+freshWorld();
+render();
+</script>
+</body>
+</html>

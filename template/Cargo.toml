@@ -1,0 +1,49 @@
+[package]
+name = "vouch"
+version = "0.1.0"
+edition = "2024"
+description = "Vouch — P2P lending with on-chain credit history on Tari Ootle"
+license = "MIT"
+authors = ["Vouch contributors"]
+
+[package.metadata.tari-template]
+tags = ["lending", "credit", "defi", "mvp"]
+category = "finance"
+
+[dependencies]
+tari_template_lib = { version = "0.42.1" }
+
+[dev-dependencies]
+tari_template_test_tooling = "0.57.0"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[profile.release]
+opt-level = 's'
+lto = true
+codegen-units = 1
+panic = 'abort'
+strip = true
+
+# Low-memory build settings (2 GB CI box): no debuginfo, no incremental.
+[profile.dev]
+debug = 0
+incremental = false
+
+# Wasmer and Cranelift are extremely slow in debug mode.
+[profile.dev.package.wasmer]
+opt-level = 2
+[profile.dev.package.wasmer-compiler]
+opt-level = 2
+[profile.dev.package.wasmer-compiler-cranelift]
+opt-level = 2
+[profile.dev.package.cranelift-codegen]
+opt-level = 2
+[profile.dev.package.cranelift-entity]
+opt-level = 2
+[profile.dev.package.cranelift-frontend]
+opt-level = 2
+
+[build-dependencies]
+tari_ootle_template_build = "0.21.0"
