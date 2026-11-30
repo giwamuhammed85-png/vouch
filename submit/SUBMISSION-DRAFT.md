@@ -9,7 +9,7 @@
 
 **Code (MIT):** [https://github.com/giwamuhammed85-png/vouch](https://github.com/giwamuhammed85-png/vouch)
 
-**MVP app (live demo, no wallet needed):** [https://giwamuhammed85-png.github.io/vouch/](https://giwamuhammed85-png.github.io/vouch/)
+**MVP app (live demo, no wallet needed):** [https://vouch-ashy-sigma.vercel.app](https://vouch-ashy-sigma.vercel.app)
 
 **Tari payment address:** `1215xczki5YP7PsH1iyRaLV9BLcaByBiYL444oKU91REyGhzfKGWEsypTBEgu97nS1JefXjuWvqha9nNysyE3YYdQb3`
 

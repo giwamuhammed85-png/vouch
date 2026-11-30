@@ -5,7 +5,7 @@ READY TO PASTE — Bluesky announcement (249/300 graphemes, links auto-shortened
 
 Repay → tier ↑ → bigger unsecured loans. Default → tier ↓.
 
-Demo (no wallet): https://giwamuhammed85-png.github.io/vouch/
+Demo (no wallet): https://vouch-ashy-sigma.vercel.app
 Code: https://github.com/giwamuhammed85-png/vouch
 
 #Tari #Ootle
