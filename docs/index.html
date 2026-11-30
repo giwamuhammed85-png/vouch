@@ -6,6 +6,14 @@
 <meta name="theme-color" content="#0a0b0f" />
 <title>Vouch — lending with credit history on Tari Ootle</title>
 <meta name="description" content="Vouch: peer-to-peer loans where your repayment history is your collateral. A Tari Ootle MVP contest entry — walletless simulation of the on-chain template." />
+<script>
+  /* set the theme before first paint — light is the primary/default mode */
+  (function () {
+    var t; try { t = localStorage.getItem("vouch_theme"); } catch (e) {}
+    if (t !== "dark" && t !== "light") t = "light";
+    document.documentElement.setAttribute("data-theme", t);
+  })();
+</script>
 <style>
   :root {
     --bg: #0a0b0f;
@@ -26,6 +34,57 @@
     --warn: #fbbf24;
     --radius: 12px;
     --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    /* surfaces that used to be hardcoded — themed via these */
+    --nav-bg: rgba(10,11,15,.88);
+    --hud-bg: rgba(23,26,35,.94);
+    --faint: rgba(255,255,255,.035);
+    --faint-hover: rgba(255,255,255,.075);
+    --row-hover: rgba(255,255,255,.022);
+    --line-hover: rgba(255,255,255,.22);
+    --ghost-hover: #1d212c;
+    --thumb: #262b38;
+    --code-fg: #c9d4ef;
+    --accent-ink: #c4b5fd;
+    --narr-ink: #d9ccff;
+    --err-ink: #fecaca;
+    --ok-ink: #a7f3d0;
+  }
+  /* ===== LIGHT MODE (primary/default) ===== */
+  html[data-theme="light"] {
+    --bg: #f5f6fa;
+    --bg2: #ffffff;
+    --panel: #ffffff;
+    --panel2: #eef1f7;
+    --line: rgba(17,24,44,.10);
+    --line2: rgba(17,24,44,.18);
+    --text: #161b2a;
+    --muted: #565f78;
+    --dim: #8a92a8;
+    --accent: #6d28d9;
+    --accent-soft: rgba(109,40,217,.08);
+    --accent-line: rgba(109,40,217,.28);
+    --cyan: #0e7490;
+    --good: #047857;
+    --bad: #b91c1c;
+    --warn: #b45309;
+    --nav-bg: rgba(255,255,255,.88);
+    --hud-bg: rgba(255,255,255,.96);
+    --faint: rgba(17,24,44,.035);
+    --faint-hover: rgba(17,24,44,.07);
+    --row-hover: rgba(17,24,44,.028);
+    --line-hover: rgba(17,24,44,.26);
+    --ghost-hover: #e6eaf3;
+    --thumb: #c6ccdb;
+    --code-fg: #1f2937;
+    --accent-ink: #5b21b6;
+    --narr-ink: #4c1d95;
+    --err-ink: #b91c1c;
+    --ok-ink: #047857;
+  }
+  html[data-theme="light"] .hero {
+    background:
+      radial-gradient(1100px 320px at 15% -60%, rgba(109,40,217,.10), transparent),
+      radial-gradient(900px 300px at 88% -70%, rgba(14,116,144,.08), transparent);
   }
   * { box-sizing: border-box; }
   html { scroll-behavior: smooth; scroll-padding-top: 64px; }
@@ -35,13 +94,13 @@
   ::selection { background: rgba(139,92,246,.35); }
   :focus-visible { outline: 2px solid rgba(139,92,246,.65); outline-offset: 2px; }
   ::-webkit-scrollbar { width: 10px; height: 10px; }
-  ::-webkit-scrollbar-thumb { background: #262b38; border-radius: 6px; border: 2px solid var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--thumb); border-radius: 6px; border: 2px solid var(--bg); }
   ::-webkit-scrollbar-track { background: transparent; }
   code { font-family: var(--mono); font-size: .92em; }
 
   /* ---------- sticky nav ---------- */
   .nav { position: sticky; top: 0; z-index: 40;
-    background: rgba(10,11,15,.85); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    background: var(--nav-bg); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
     border-bottom: 1px solid var(--line); }
   .nav-in { max-width: 1240px; margin: 0 auto; display: flex; align-items: center; gap: 6px;
     padding: 9px 24px; }
@@ -50,11 +109,11 @@
   .nav .logo span { color: var(--accent); }
   .nav a.lnk { color: var(--muted); text-decoration: none; font-size: 13px;
     padding: 6px 10px; border-radius: 8px; transition: color .12s, background .12s; }
-  .nav a.lnk:hover { color: var(--text); background: rgba(255,255,255,.06); }
+  .nav a.lnk:hover { color: var(--text); background: var(--faint-hover); }
   .nav .spacer { flex: 1; }
   .nav a.gh { font-size: 13px; font-weight: 600; color: var(--text); text-decoration: none;
     border: 1px solid var(--line2); padding: 6px 12px; border-radius: 8px; }
-  .nav a.gh:hover { background: rgba(255,255,255,.06); }
+  .nav a.gh:hover { background: var(--faint-hover); }
   @media (max-width: 900px) { .nav a.lnk { display: none; } }
 
   /* ---------- hero ---------- */
@@ -69,14 +128,14 @@
   .hero .tag b { color: var(--text); font-weight: 600; }
   .badges { margin-top: 14px; display: flex; gap: 8px; flex-wrap: wrap; }
   .badge { font-size: 12px; padding: 4px 11px; border-radius: 999px; border: 1px solid var(--line);
-    color: var(--muted); background: rgba(255,255,255,.03); font-family: var(--mono); }
+    color: var(--muted); background: var(--faint); font-family: var(--mono); }
   .badge.demo { color: var(--warn); border-color: rgba(251,191,36,.4); background: rgba(251,191,36,.07); }
   .badge.ok { color: var(--good); border-color: rgba(52,211,153,.35); background: rgba(52,211,153,.06); }
   .cta { display: flex; gap: 10px; margin-top: 20px; flex-wrap: wrap; align-items: center; }
   .cta button { padding: 12px 18px; font-size: 14.5px; border-radius: 10px; }
   .cta .sub { color: var(--muted); font-size: 12.5px; margin-left: 4px; }
   #guide-narr { margin-top: 14px; min-height: 42px; padding: 11px 15px; border-radius: 10px;
-    background: var(--accent-soft); border: 1px solid var(--accent-line); color: #d9ccff;
+    background: var(--accent-soft); border: 1px solid var(--accent-line); color: var(--narr-ink);
     font-size: 13.5px; line-height: 1.5; }
   #guide-narr:empty::before { content: "Judges: hit “Load judge scenario” for a full board in one click — or run the guided demo."; color: var(--muted); }
 
@@ -117,7 +176,7 @@
   .chip { font-size: 11.5px; padding: 3px 9px; border-radius: 999px; background: var(--panel2);
     border: 1px solid var(--line); color: var(--muted); font-family: var(--mono); }
   .chip.tier { color: var(--cyan); border-color: rgba(34,211,238,.3); background: rgba(34,211,238,.06); }
-  .chip.signer { color: #c4b5fd; border-color: var(--accent-line); background: var(--accent-soft); font-weight: 700; }
+  .chip.signer { color: var(--accent-ink); border-color: var(--accent-line); background: var(--accent-soft); font-weight: 700; }
 
   /* ---------- forms & buttons ---------- */
   label { display: block; font-size: 12px; color: var(--muted); margin: 0 0 5px;
@@ -126,7 +185,7 @@
   input, select { width: 100%; background: var(--bg2); color: var(--text);
     border: 1px solid var(--line2); border-radius: 9px; padding: 10px 11px; font-size: 14.5px;
     font-family: var(--mono); transition: border-color .12s, box-shadow .12s; }
-  input:hover, select:hover { border-color: rgba(255,255,255,.22); }
+  input:hover, select:hover { border-color: var(--line-hover); }
   input:focus, select:focus { outline: none; border-color: var(--accent);
     box-shadow: 0 0 0 3px rgba(139,92,246,.18); }
   button { background: var(--accent); color: #fff; border: 0; border-radius: 9px;
@@ -136,7 +195,7 @@
   button:active { transform: translateY(1px); }
   button:disabled { opacity: .45; cursor: not-allowed; transform: none; }
   button.ghost { background: var(--panel2); border: 1px solid var(--line2); color: var(--text); }
-  button.ghost:hover { background: #1d212c; filter: none; }
+  button.ghost:hover { background: var(--ghost-hover); filter: none; }
   button.good { background: #059669; }
   button.bad { background: #dc2626; }
   button.cyan { background: #0e7490; }
@@ -150,10 +209,10 @@
   th { text-align: left; color: var(--dim); font-weight: 600; font-size: 11px;
     text-transform: uppercase; letter-spacing: .9px; padding: 8px 10px;
     border-bottom: 1px solid var(--line2); white-space: nowrap; }
-  td { padding: 11px 10px; border-bottom: 1px solid rgba(255,255,255,.05); vertical-align: top; }
+  td { padding: 11px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
   tbody tr:last-child td { border-bottom: 0; }
   tbody tr { transition: background .1s; }
-  tbody tr:hover td { background: rgba(255,255,255,.022); }
+  tbody tr:hover td { background: var(--row-hover); }
   #offers-table th:nth-child(2), #offers-table th:nth-child(3),
   #offers-table th:nth-child(4), #offers-table th:nth-child(5),
   #loans-table th:nth-child(2), #loans-table th:nth-child(3),
@@ -173,9 +232,9 @@
   .pill.active { color: var(--warn); border-color: rgba(251,191,36,.4); background: rgba(251,191,36,.07); }
   .pill.settled { color: var(--good); border-color: rgba(52,211,153,.35); background: rgba(52,211,153,.05); }
   .pill.defaulted { color: var(--bad); border-color: rgba(248,113,113,.4); background: rgba(248,113,113,.08); }
-  .pill.cancelled { color: var(--dim); border-color: var(--line2); background: rgba(255,255,255,.03); }
+  .pill.cancelled { color: var(--dim); border-color: var(--line2); background: var(--faint); }
   .empty { color: var(--dim); padding: 20px 14px; font-size: 13px; text-align: center;
-    border: 1px dashed var(--line2); border-radius: 10px; background: rgba(255,255,255,.014);
+    border: 1px dashed var(--line2); border-radius: 10px; background: var(--faint);
     margin-top: 10px; }
 
   /* ---------- toasts ---------- */
@@ -184,8 +243,8 @@
   .toast { padding: 12px 15px; border-radius: 11px; font-size: 13.5px; border: 1px solid;
     background: var(--panel); box-shadow: 0 14px 40px rgba(0,0,0,.5); animation: pop .18s ease;
     line-height: 1.45; }
-  .toast.err { border-color: rgba(248,113,113,.55); color: #fecaca; }
-  .toast.ok { border-color: rgba(52,211,153,.55); color: #a7f3d0; }
+  .toast.err { border-color: rgba(248,113,113,.55); color: var(--err-ink); }
+  .toast.ok { border-color: rgba(52,211,153,.55); color: var(--ok-ink); }
   @keyframes pop { from { transform: translateY(8px); opacity: 0; } }
 
   /* ---------- log ---------- */
@@ -195,10 +254,10 @@
   #log:empty { display: grid; place-items: center; color: var(--dim); font-style: italic;
     font-family: system-ui, sans-serif; font-size: 13px; white-space: normal; }
   #log:empty::before { content: "No calls yet — every click below logs the exact Ootle method it maps to."; }
-  .logline { padding: 3px 0; border-bottom: 1px dashed rgba(255,255,255,.05); }
+  .logline { padding: 3px 0; border-bottom: 1px dashed var(--line); }
   .logline:last-child { border-bottom: 0; }
   .logline .ep { color: var(--cyan); }
-  .logline .m { color: #c4b5fd; font-weight: 600; }
+  .logline .m { color: var(--accent-ink); font-weight: 600; }
   .logline .d { color: var(--muted); }
 
   /* ---------- clock / kv ---------- */
@@ -217,7 +276,7 @@
     border: 1px solid rgba(139,92,246,.35); color: var(--text); font-size: 11.5px;
     padding: 4px 10px; border-radius: 8px; margin: 4px 5px 0 0; font-family: var(--mono); }
   .hint { font-size: 11.5px; color: var(--dim); margin-top: 5px; line-height: 1.45; }
-  .hint.ok { color: #6ee7b7; }
+  .hint.ok { color: var(--ok-ink); }
 
   /* ---------- credits ---------- */
   .cred { background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 13px 14px; }
@@ -241,18 +300,18 @@
   .diagram::before { content: "state machine · template/src/lib.rs"; position: absolute;
     top: 0; left: 0; right: 0; padding: 8px 14px; font-size: 10.5px; letter-spacing: .8px;
     text-transform: uppercase; color: var(--dim); border-bottom: 1px solid var(--line);
-    background: rgba(255,255,255,.03); border-radius: 9px 9px 0 0; font-family: system-ui, sans-serif;
+    background: var(--faint); border-radius: 9px 9px 0 0; font-family: system-ui, sans-serif;
     font-weight: 700; }
   details { margin-top: 14px; border: 1px solid var(--line); border-radius: 10px;
-    background: rgba(255,255,255,.015); }
+    background: var(--faint); }
   details summary { cursor: pointer; padding: 12px 15px; color: var(--cyan); font-size: 13.5px;
     font-weight: 600; list-style: none; user-select: none; }
   details summary::-webkit-details-marker { display: none; }
   details summary::before { content: "▸ "; color: var(--dim); }
   details[open] summary::before { content: "▾ "; }
-  details summary:hover { color: #67e8f9; }
+  details summary:hover { color: var(--cyan); }
   #blueprint-code { background: var(--bg2); border-top: 1px solid var(--line);
-    padding: 16px; margin: 0; font-family: var(--mono); font-size: 12px; color: #c9d4ef;
+    padding: 16px; margin: 0; font-family: var(--mono); font-size: 12px; color: var(--code-fg);
     max-height: 520px; overflow: auto; white-space: pre; line-height: 1.55; border-radius: 0 0 9px 9px; }
 
   /* ---------- footer ---------- */
@@ -274,24 +333,24 @@
   .nav-links::-webkit-scrollbar { display: none; }
   .nav a.lnk.active { color: #e5ddff; background: rgba(139,92,246,.18); }
   .nav .stat-chip { display: inline-flex; align-items: center; gap: 7px; font-family: var(--mono);
-    font-size: 12px; color: var(--muted); background: rgba(255,255,255,.04);
+    font-size: 12px; color: var(--muted); background: var(--faint);
     border: 1px solid var(--line); border-radius: 8px; padding: 6px 11px; white-space: nowrap;
     text-decoration: none; transition: background .12s; }
-  .nav .stat-chip:hover { background: rgba(255,255,255,.09); }
+  .nav .stat-chip:hover { background: var(--faint-hover); }
   .nav .stat-chip b { color: var(--text); font-weight: 650; font-variant-numeric: tabular-nums; }
-  button.chipbtn { background: rgba(255,255,255,.04); border: 1px solid var(--line); color: var(--muted);
+  button.chipbtn { background: var(--faint); border: 1px solid var(--line); color: var(--muted);
     border-radius: 8px; padding: 6px 10px; font-size: 12px; font-family: var(--mono); font-weight: 650;
     white-space: nowrap; }
   button.chipbtn:hover { background: rgba(139,92,246,.2); color: #e5ddff; filter: none; }
-  .nav select { width: auto; max-width: 150px; background: rgba(255,255,255,.04);
+  .nav select { width: auto; max-width: 150px; background: var(--faint);
     border: 1px solid var(--line); color: var(--text); border-radius: 8px; padding: 6px 8px;
     font-size: 12.5px; font-family: var(--mono); cursor: pointer; }
-  .nav select:hover { background: rgba(255,255,255,.09); }
+  .nav select:hover { background: var(--faint-hover); }
   @media (max-width: 760px) { .nav .hide-sm { display: none; } }
   tr.flash td { animation: rowflash 1.7s ease; }
   @keyframes rowflash { 0% { background: rgba(139,92,246,.25); } 100% { background: transparent; } }
   #guide-hud { position: fixed; top: 58px; left: 50%; transform: translateX(-50%); z-index: 35;
-    max-width: min(780px, calc(100vw - 28px)); background: rgba(23,26,35,.94);
+    max-width: min(780px, calc(100vw - 28px)); background: var(--hud-bg);
     backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
     border: 1px solid var(--accent-line); color: #e7e0ff; border-radius: 12px;
     padding: 11px 18px; font-size: 13.5px; box-shadow: 0 18px 50px rgba(0,0,0,.55);
@@ -322,6 +381,7 @@
       <option value="1">✍ Bob</option>
       <option value="2">✍ Mallory</option>
     </select>
+    <button class="chipbtn" id="theme-toggle" title="Switch theme">☀ light</button>
     <a class="gh" href="https://github.com/giwamuhammed85-png/vouch" target="_blank" rel="noopener">GitHub ↗</a>
   </div>
 </nav>
@@ -779,6 +839,23 @@ document.getElementById("nav-signer").onchange = (e) => {
   render();
   toast(`signing as ${signer.name}`, "ok");
 };
+// ---- theme (light is primary/default) ----
+const themeBtn = document.getElementById("theme-toggle");
+function syncThemeBtn() {
+  const t = document.documentElement.getAttribute("data-theme") || "light";
+  themeBtn.textContent = t === "light" ? "☀ light" : "☾ dark";
+  themeBtn.title = "Switch to " + (t === "light" ? "dark" : "light") + " mode";
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute("content", t === "light" ? "#f5f6fa" : "#0a0b0f");
+}
+themeBtn.onclick = () => {
+  const next = document.documentElement.getAttribute("data-theme") === "light" ? "dark" : "light";
+  document.documentElement.setAttribute("data-theme", next);
+  try { localStorage.setItem("vouch_theme", next); } catch (e) { /* ignore */ }
+  syncThemeBtn();
+  toast(next === "light" ? "light mode ☀" : "dark mode ☾", "ok");
+};
+syncThemeBtn();
 document.getElementById("btn-create").onclick = () => guard(() => {
   const principal = Math.round(Number(document.getElementById("f-principal").value) * TARI);
   const totalRepay = Math.round(Number(document.getElementById("f-repay").value) * TARI);
