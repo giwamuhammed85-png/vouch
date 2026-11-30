@@ -268,6 +268,35 @@
   .foot-links a:hover { color: var(--text); }
   .foot-links .k { color: var(--dim); font-size: 11px; text-transform: uppercase;
     letter-spacing: .8px; font-weight: 700; margin-bottom: 2px; }
+
+  /* ---------- everyday-use navigation ---------- */
+  .nav-links { display: flex; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+  .nav-links::-webkit-scrollbar { display: none; }
+  .nav a.lnk.active { color: #e5ddff; background: rgba(139,92,246,.18); }
+  .nav .stat-chip { display: inline-flex; align-items: center; gap: 7px; font-family: var(--mono);
+    font-size: 12px; color: var(--muted); background: rgba(255,255,255,.04);
+    border: 1px solid var(--line); border-radius: 8px; padding: 6px 11px; white-space: nowrap;
+    text-decoration: none; transition: background .12s; }
+  .nav .stat-chip:hover { background: rgba(255,255,255,.09); }
+  .nav .stat-chip b { color: var(--text); font-weight: 650; font-variant-numeric: tabular-nums; }
+  button.chipbtn { background: rgba(255,255,255,.04); border: 1px solid var(--line); color: var(--muted);
+    border-radius: 8px; padding: 6px 10px; font-size: 12px; font-family: var(--mono); font-weight: 650;
+    white-space: nowrap; }
+  button.chipbtn:hover { background: rgba(139,92,246,.2); color: #e5ddff; filter: none; }
+  .nav select { width: auto; max-width: 150px; background: rgba(255,255,255,.04);
+    border: 1px solid var(--line); color: var(--text); border-radius: 8px; padding: 6px 8px;
+    font-size: 12.5px; font-family: var(--mono); cursor: pointer; }
+  .nav select:hover { background: rgba(255,255,255,.09); }
+  @media (max-width: 760px) { .nav .hide-sm { display: none; } }
+  tr.flash td { animation: rowflash 1.7s ease; }
+  @keyframes rowflash { 0% { background: rgba(139,92,246,.25); } 100% { background: transparent; } }
+  #guide-hud { position: fixed; top: 58px; left: 50%; transform: translateX(-50%); z-index: 35;
+    max-width: min(780px, calc(100vw - 28px)); background: rgba(23,26,35,.94);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    border: 1px solid var(--accent-line); color: #e7e0ff; border-radius: 12px;
+    padding: 11px 18px; font-size: 13.5px; box-shadow: 0 18px 50px rgba(0,0,0,.55);
+    animation: pop .2s ease; line-height: 1.45; text-align: center; }
+  #guide-hud[hidden] { display: none; }
 </style>
 </head>
 <body>
@@ -275,16 +304,28 @@
 <nav class="nav">
   <div class="nav-in">
     <a class="logo" href="#">Vouch<span>.</span></a>
-    <a class="lnk" href="#sec-signers">Signers</a>
-    <a class="lnk" href="#sec-market">Market</a>
-    <a class="lnk" href="#sec-loans">Loans</a>
-    <a class="lnk" href="#sec-credit">Credit</a>
-    <a class="lnk" href="#sec-log">Log</a>
-    <a class="lnk" href="#sec-blueprint">Blueprint</a>
+    <div class="nav-links">
+      <a class="lnk" href="#sec-signers">Signers</a>
+      <a class="lnk" href="#sec-market">Market</a>
+      <a class="lnk" href="#sec-loans">Loans</a>
+      <a class="lnk" href="#sec-credit">Credit</a>
+      <a class="lnk" href="#sec-log">Log</a>
+      <a class="lnk" href="#sec-blueprint">Blueprint</a>
+    </div>
     <span class="spacer"></span>
+    <button class="chipbtn" id="nav-epoch" title="Advance one consensus epoch">epoch <b id="nav-epoch-v">100</b> · +1</button>
+    <a class="stat-chip hide-sm" href="#sec-clock" title="Jump to the consensus clock">
+      <span class="dot good" id="nav-dot"></span>vault <b id="nav-vault">0</b>
+    </a>
+    <select id="nav-signer" title="Active signer — who signs the next call">
+      <option value="0">✍ Alice</option>
+      <option value="1">✍ Bob</option>
+      <option value="2">✍ Mallory</option>
+    </select>
     <a class="gh" href="https://github.com/giwamuhammed85-png/vouch" target="_blank" rel="noopener">GitHub ↗</a>
   </div>
 </nav>
+<div id="guide-hud" hidden></div>
 
 <header class="hero">
   <div class="hero-in">
@@ -497,13 +538,25 @@ function toast(msg, kind) {
   setTimeout(() => el.remove(), 4600);
 }
 
-function guard(fn) {
-  try { fn(); render(); }
+function guard(fn, after) {
+  try { fn(); render(); after?.(); }
   catch (e) {
     if (e instanceof SimulationError) toast(e.message, "err");
     else toast(e.message || String(e), "err");
     render();
   }
+}
+
+function flashRow(tableId, rowId) {
+  const row = document.querySelector(`#${tableId} tr[data-row-id="${rowId}"]`);
+  if (!row) return;
+  row.classList.add("flash");
+  row.scrollIntoView({ behavior: "smooth", block: "center" });
+  setTimeout(() => row.classList.remove("flash"), 1800);
+}
+function flashLast(tableId, list) {
+  const last = list[list.length - 1];
+  if (last) flashRow(tableId, last.id);
 }
 
 function renderPersonas() {
@@ -541,6 +594,7 @@ function renderOffers() {
   for (const o of offers) {
     const isLender = o.lender === signer.pk;
     const tr = document.createElement("tr");
+    tr.dataset.rowId = String(o.id);
     let action = "";
     if (o.state === "Open") {
       if (isLender) {
@@ -571,12 +625,18 @@ function renderOffers() {
   tbody.querySelectorAll("button").forEach((b) => {
     b.onclick = () => {
       const id = Number(b.dataset.id);
-      if (b.dataset.act === "cancel") guard(() => engine.cancelOffer({ signer, offerId: id }));
+      if (b.dataset.act === "cancel") guard(
+        () => engine.cancelOffer({ signer, offerId: id }),
+        () => flashRow("offers-table", id));
       if (b.dataset.act === "accept-s") {
         const req = engine.offerView(id).collateralRequired;
-        guard(() => engine.acceptSecured({ signer, offerId: id, collateral: req }));
+        guard(
+          () => engine.acceptSecured({ signer, offerId: id, collateral: req }),
+          () => flashLast("loans-table", engine.listLoans()));
       }
-      if (b.dataset.act === "accept-u") guard(() => engine.acceptUnsecured({ signer, offerId: id }));
+      if (b.dataset.act === "accept-u") guard(
+        () => engine.acceptUnsecured({ signer, offerId: id }),
+        () => flashLast("loans-table", engine.listLoans()));
     };
   });
 }
@@ -589,6 +649,7 @@ function renderLoans() {
   for (const l of loans) {
     const isLender = l.lender === signer.pk;
     const tr = document.createElement("tr");
+    tr.dataset.rowId = String(l.id);
     const past = engine.currentEpoch() > l.deadlineEpoch;
     let action = "";
     const hints = [];
@@ -643,14 +704,15 @@ function renderLoans() {
     b.onclick = () => {
       const id = Number(b.dataset.id);
       const act = b.dataset.act;
+      const after = () => flashRow("loans-table", id);
       if (act === "repay") {
         const l = engine.loanView(id);
         const amt = b.dataset.amt !== undefined ? Number(b.dataset.amt) : l.remaining;
-        guard(() => engine.repay({ signer, loanId: id, amount: amt }));
+        guard(() => engine.repay({ signer, loanId: id, amount: amt }), after);
       }
-      if (act === "collect") guard(() => engine.collect({ signer, loanId: id }));
-      if (act === "settle") guard(() => engine.settle({ loanId: id }));
-      if (act === "default") guard(() => engine.defaultLoan({ loanId: id }));
+      if (act === "collect") guard(() => engine.collect({ signer, loanId: id }), after);
+      if (act === "settle") guard(() => engine.settle({ loanId: id }), after);
+      if (act === "default") guard(() => engine.defaultLoan({ loanId: id }), after);
     };
   });
 }
@@ -691,6 +753,13 @@ function renderClock() {
   badge.textContent = ok ? "vault invariant ✓" : "vault invariant ✗ BROKEN";
   badge.className = ok ? "badge ok" : "badge";
   if (!ok) badge.style.color = "var(--bad)";
+  // keep the sticky-nav cluster in sync (always-visible status)
+  document.getElementById("nav-epoch-v").textContent = engine.currentEpoch();
+  document.getElementById("nav-vault").textContent = fmt(engine.vaultBalance());
+  document.getElementById("nav-dot").className = "dot " + (ok ? "good" : "bad");
+  const sel = document.getElementById("nav-signer");
+  const idx = wallets.indexOf(signer);
+  if (idx >= 0 && sel.value !== String(idx)) sel.value = String(idx);
 }
 
 function render() {
@@ -704,13 +773,19 @@ function render() {
 }
 
 // ---- controls ----
+document.getElementById("nav-epoch").onclick = () => guard(() => engine.advanceEpochs(1));
+document.getElementById("nav-signer").onchange = (e) => {
+  signer = wallets[Number(e.target.value)] || wallets[0];
+  render();
+  toast(`signing as ${signer.name}`, "ok");
+};
 document.getElementById("btn-create").onclick = () => guard(() => {
   const principal = Math.round(Number(document.getElementById("f-principal").value) * TARI);
   const totalRepay = Math.round(Number(document.getElementById("f-repay").value) * TARI);
   const durationEpochs = Number(document.getElementById("f-duration").value);
   const collateralRequired = Math.round(Number(document.getElementById("f-collateral").value) * TARI);
   engine.createOffer({ signer, principal, totalRepay, durationEpochs, collateralRequired });
-});
+}, () => flashLast("offers-table", engine.listOffers()));
 document.getElementById("ep1").onclick = () => guard(() => engine.advanceEpochs(1));
 document.getElementById("ep10").onclick = () => guard(() => engine.advanceEpochs(10));
 document.getElementById("ep50").onclick = () => guard(() => engine.advanceEpochs(50));
@@ -755,6 +830,8 @@ const guideSteps = [
     run: () => {} },
 ];
 let guideRunning = false;
+const guideTargets = ["sec-market", "sec-loans", "sec-loans", "sec-loans", "sec-loans",
+  "sec-loans", "sec-market", "sec-loans", "sec-loans", "sec-credit"];
 document.getElementById("btn-guide").onclick = async () => {
   if (guideRunning) return;
   guideRunning = true;
@@ -762,18 +839,38 @@ document.getElementById("btn-guide").onclick = async () => {
   freshWorld({ restore: false });
   render();
   const narr = document.getElementById("guide-narr");
+  const hud = document.getElementById("guide-hud");
+  hud.hidden = false;
   for (let i = 0; i < guideSteps.length; i++) {
     const s = guideSteps[i];
     narr.textContent = `step ${i + 1}/${guideSteps.length}: ${s.n}`;
+    hud.textContent = `▶ step ${i + 1}/${guideSteps.length} — ${s.n}`;
     try { s.run(); } catch (e) { toast(e.message, "err"); }
     render();
+    const t = guideTargets[i];
+    if (t) document.getElementById(t)?.scrollIntoView({ behavior: "smooth", block: "start" });
     await new Promise((r) => setTimeout(r, 1900));
     try { s.after?.(); } catch {}
     render();
   }
   narr.textContent = "guided demo complete — now try it yourself (switch signers above!)";
+  hud.textContent = "✓ guided demo complete — switch signers in the top bar and try it yourself";
+  await new Promise((r) => setTimeout(r, 2600));
+  hud.hidden = true;
   guideRunning = false;
 };
+
+// scrollspy — highlight the nav link of the section you're reading
+const spy = new IntersectionObserver((entries) => {
+  for (const e of entries) {
+    if (!e.isIntersecting) continue;
+    const href = "#" + (e.target.id === "personas" ? "sec-signers" : e.target.id);
+    document.querySelectorAll(".nav a.lnk").forEach((a) =>
+      a.classList.toggle("active", a.getAttribute("href") === href));
+  }
+}, { rootMargin: "-25% 0px -65% 0px" });
+["personas", "sec-market", "sec-loans", "sec-credit", "sec-log", "sec-blueprint"]
+  .forEach((id) => { const el = document.getElementById(id); if (el) spy.observe(el); });
 
 freshWorld();
 render();
