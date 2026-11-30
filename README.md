@@ -85,9 +85,12 @@ cd web && node --test engine.test.mjs
 
 ## Status, honestly
 
-- ✅ Rust template written and compiled for `wasm32-unknown-unknown`
-- ✅ Engine tests verified against the official Ootle engine in-process
-- ✅ Browser simulation parity-tested against the same scenarios
+- ✅ Rust template compiles to WASM — release build **293 KiB**
+  (`target/wasm32-unknown-unknown/release/vouch.wasm`, pre-wasm-opt)
+- ✅ **14/14 engine tests pass** against the official Ootle engine in-process
+  (`cargo test`, `tari_template_test_tooling` 0.57 — no node, no faucet, no funds)
+- ✅ **15/15 simulation parity tests pass** (`node --test web/engine.test.mjs`)
+  — same scenarios, numbers and refusal messages as the Rust suite
 - ⬜ Not yet published to Esmeralda or mainnet (requires a funded wallet;
   publish instructions and fee estimate in `docs/MECHANISM.md`)
 - ⬜ Unaudited. Keep amounts small if you publish.

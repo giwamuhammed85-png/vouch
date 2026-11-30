@@ -190,15 +190,9 @@ fn vault_balance(world: &mut World, signer: &Person) -> Amount {
 }
 
 fn account_balance(world: &mut World, person: &Person) -> Amount {
-    world.test.execute_expect_success(
-        world
-            .test
-            .transaction()
-            .call_method(person.account, "get_balance", args![TARI_TOKEN])
-            .build_and_seal(&person.secret),
-        vec![person.proof.clone()],
-    );
-    world.test.expect_return(0)
+    // Native account method: `balance(resource)` -> Amount.
+    world.test
+        .call_method(person.account, "balance", args![TARI_TOKEN], vec![])
 }
 
 fn reject_message(reason: &RejectReason) -> String {
