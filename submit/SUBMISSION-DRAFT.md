@@ -7,9 +7,9 @@
 
 **Vouch — lending with a portable credit history on Tari Ootle**
 
-**Code (MIT):** [https://github.com/[YOUR_GH_USER]/vouch](https://github.com/[YOUR_GH_USER]/vouch)
+**Code (MIT):** [https://github.com/giwamuhammed85-png/vouch](https://github.com/giwamuhammed85-png/vouch)
 
-**MVP app (live demo, no wallet needed):** [https://[YOUR_GH_USER].github.io/vouch/](https://[YOUR_GH_USER].github.io/vouch/)
+**MVP app (live demo, no wallet needed):** [https://giwamuhammed85-png.github.io/vouch/](https://giwamuhammed85-png.github.io/vouch/)
 
 **Tari payment address:** `[YOUR_TARI_ADDRESS]`
 
